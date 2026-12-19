@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSH Live Island · 灵动岛</title>
+<meta name="description" content="DSH Live Island：从 DSH Theme Engine 提取的独立 DeepSeek Harness 灵动岛插件。">
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem("dsh-live-island.site.theme");
+      var dark = saved === "dark" || (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      if (dark) document.documentElement.setAttribute("data-theme", "dark");
+    } catch (e) {}
+  })();
+</script>
+<style>
+  :root {
+    --bg: #F7F8FA;
+    --ink: #0B0D10;
+    --muted: #6B7280;
+    --line: #E5E7EB;
+    --card: #FFFFFF;
+    --accent: #0891B2;
+    --accent-soft: rgba(8, 145, 178, 0.1);
+    --glass: rgba(255, 255, 255, 0.72);
+    --shadow: 0 18px 44px rgba(15, 23, 42, 0.12);
+    --mono: "JetBrains Mono", "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+    --sans: "Inter", "Microsoft YaHei UI", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+  }
+  html[data-theme="dark"] {
+    --bg: #090B0E;
+    --ink: #E8EAED;
+    --muted: #9AA3AE;
+    --line: #1D232B;
+    --card: #0E1217;
+    --accent: #22B8D4;
+    --accent-soft: rgba(34, 184, 212, 0.12);
+    --glass: rgba(20, 26, 34, 0.72);
+    --shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 96px 96px;
+    background-position: -1px -1px;
+    background-attachment: fixed;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(120% 80% at 50% 0%, var(--bg) 30%, transparent 100%);
+    z-index: 0;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .mono { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .wrap { position: relative; z-index: 1; max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  header.top {
+    position: sticky; top: 0; z-index: 10;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    border-bottom: 1px solid var(--line);
+  }
+  .top-inner { display: flex; align-items: center; gap: 18px; height: 58px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+  .brand svg { display: block; }
+  nav.links { display: flex; gap: 18px; margin-left: auto; align-items: center; }
+  nav.links a { color: var(--muted); font-size: 13px; }
+  nav.links a:hover { color: var(--ink); text-decoration: none; }
+  .icon-btn {
+    width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); cursor: pointer;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .icon-btn:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  section { padding: 78px 0 0; }
+  .kicker { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+  .kicker::before { content: ""; width: 26px; height: 1px; background: var(--accent); }
+  h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.2; margin: 0; }
+  h1 { font-size: clamp(34px, 5vw, 54px); font-weight: 650; }
+  h2 { font-size: clamp(24px, 3vw, 32px); font-weight: 620; }
+  .lead { max-width: 620px; color: var(--muted); margin: 16px 0 0; font-size: 16px; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 40px; align-items: center; padding-top: 64px; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 13px; cursor: pointer;
+    font-family: var(--sans);
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn:hover { border-color: var(--accent); text-decoration: none; }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 22px; color: var(--muted); font-size: 12px; }
+  .meta-row b { font-family: var(--mono); font-weight: 500; color: var(--ink); }
+  /* Island preview (illustrative mock) */
+  .stage {
+    position: relative; border: 1px solid var(--line); border-radius: 18px; min-height: 400px; overflow: hidden;
+    background:
+      radial-gradient(80% 70% at 20% 18%, rgba(8, 145, 178, 0.22), transparent 60%),
+      radial-gradient(70% 80% at 85% 80%, rgba(99, 102, 241, 0.18), transparent 62%),
+      linear-gradient(160deg, #0f172a, #1e293b 55%, #0b1220);
+  }
+  html[data-theme="dark"] .stage { border-color: #1f2937; }
+  .stage-label { position: absolute; left: 14px; top: 12px; color: rgba(255, 255, 255, 0.55); }
+  .mock-wrap { position: absolute; left: 50%; top: 46px; transform: translateX(-50%); width: min(92%, 480px); }
+  .mock-pill {
+    display: flex; align-items: center; gap: 10px; width: max-content; max-width: 100%; margin: 0 auto;
+    padding: 6px 15px 6px 8px; border-radius: 999px; color: #f6f8fc;
+    background: rgba(18, 22, 31, 0.72); border: 0.5px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    cursor: pointer; user-select: none; font-size: 12px;
+  }
+  .mock-orb { width: 26px; height: 26px; border-radius: 50%; flex: 0 0 auto;
+    background: radial-gradient(circle at 50% 42%, #e6f6ff, #0a84ff 58%, rgba(10, 132, 255, 0.15) 100%);
+    box-shadow: 0 0 14px rgba(10, 132, 255, 0.55); }
+  .mock-copy { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+  .mock-copy small { font-size: 9px; color: rgba(246, 248, 252, 0.62); }
+  .mock-copy b { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mock-chip { margin-left: 8px; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.1);
+    font-family: var(--mono); font-size: 10px; white-space: nowrap; color: rgba(246, 248, 252, 0.9); }
+  .mock-wave { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; margin-left: 6px; }
+  .mock-wave i { width: 2px; border-radius: 1px; background: #8fb0ff; height: 100%; transform-origin: bottom; animation: eq 0.9s ease-in-out infinite; }
+  .mock-wave i:nth-child(2) { animation-delay: -0.3s; animation-duration: 0.7s; }
+  .mock-wave i:nth-child(3) { animation-delay: -0.55s; animation-duration: 0.85s; }
+  .mock-wave i:nth-child(4) { animation-delay: -0.15s; animation-duration: 0.65s; }
+  @keyframes eq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+  .mock-panel {
+    margin-top: 10px; border-radius: 16px 16px 22px 22px; padding: 14px 14px 12px; color: #f6f8fc;
+    background: rgba(18, 22, 31, 0.86); border: 0.5px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    font-size: 11px; display: none;
+  }
+  .mock-wrap.open .mock-panel { display: block; }
+  .mock-wrap.open .mock-pill { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
+  .mock-clock { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .mock-clock b { font-size: 26px; font-weight: 600; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
+  .mock-clock span { font-family: var(--mono); font-size: 9px; color: rgba(246, 248, 252, 0.6); }
+  .mock-card { margin-top: 9px; padding: 9px 10px; border-radius: 11px; background: rgba(255, 255, 255, 0.05);
+    border: 0.5px solid rgba(255, 255, 255, 0.1); }
+  .mock-card-head { display: flex; justify-content: space-between; color: rgba(246, 248, 252, 0.86); font-weight: 600; margin-bottom: 6px; }
+  .mock-core { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 10px; font-family: var(--mono); font-size: 9px; color: rgba(246, 248, 252, 0.72); }
+  .mock-core div { display: flex; gap: 4px; align-items: center; }
+  .mock-core i { display: block; width: 6px; height: 14px; border-radius: 2px; background: var(--accent); opacity: 0.85; }
+  .mock-tree { font-size: 10.5px; line-height: 1.55; color: rgba(246, 248, 252, 0.9); padding-left: 2px; }
+  .mock-tree em { font-style: normal; color: #9db7ff; }
+  .mock-tree ul { margin: 0; padding-left: 13px; border-left: 1px solid rgba(255, 255, 255, 0.16); list-style: none; }
+  .mock-tree li { position: relative; }
+  .mock-tree li::before { content: ""; position: absolute; left: -13px; top: 0.72em; width: 8px; height: 1px; background: rgba(255, 255, 255, 0.22); }
+  .stage-hint { position: absolute; bottom: 12px; left: 14px; right: 14px; display: flex; justify-content: space-between; gap: 10px; color: rgba(255, 255, 255, 0.46); font-size: 11px; }
+  /* Feature grid */
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 30px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 16px;
+    transition: border-color 0.18s ease, transform 0.18s ease;
+  }
+  .card:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); transform: translateY(-1px); }
+  .card .num { font-family: var(--mono); font-size: 10px; color: var(--accent); letter-spacing: 0.1em; }
+  .card h3 { font-size: 15px; margin: 8px 0 6px; font-weight: 620; }
+  .card p { margin: 0; color: var(--muted); font-size: 13px; }
+  .card code, .inline-code { font-family: var(--mono); font-size: 11.5px; background: var(--accent-soft); color: var(--accent); padding: 1px 5px; border-radius: 5px; }
+  /* two column split */
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; margin-top: 28px; align-items: start; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  .panel h3 { font-size: 14px; margin-bottom: 10px; }
+  .cmd-line { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: start; font-size: 13px; }
+  .cmd-line dt { font-family: var(--mono); color: var(--accent); font-size: 12px; white-space: nowrap; }
+  .cmd-line dd { margin: 0; color: var(--muted); }
+  .cmd-line dt, .cmd-line dd { padding-top: 6px; border-top: 1px solid var(--line); }
+  .cmd-line dt:first-of-type, .cmd-line dd:first-of-type { border-top: 0; padding-top: 0; }
+  pre.code {
+    margin: 0; padding: 12px 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--bg);
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.6; color: var(--ink); overflow-x: auto; white-space: pre;
+  }
+  .copy-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .copy-btn { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; padding: 5px 9px; border-radius: 7px;
+    border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; }
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 28px; }
+  .step .num { font-family: var(--mono); font-size: 11px; color: var(--accent); }
+  .step h3 { font-size: 14px; margin: 6px 0 4px; }
+  .step p { margin: 0; color: var(--muted); font-size: 13px; }
+  .note { margin-top: 22px; padding: 12px 14px; border-left: 2px solid var(--accent); background: var(--accent-soft);
+    border-radius: 0 10px 10px 0; color: var(--muted); font-size: 12.5px; }
+  footer.foot { margin-top: 84px; padding: 24px 0 36px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  .foot-inner { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
+  @media (max-width: 900px) {
+    .hero, .split { grid-template-columns: 1fr; }
+    .grid, .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    nav.links a:not(.keep) { display: none; }
+  }
+  @media (max-width: 560px) {
+    .grid, .steps { grid-template-columns: 1fr; }
+    .mock-core { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mock-wave i { animation: none; transform: scaleY(0.6); }
+    .card { transition: none; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">
+        <rect x="1.6" y="4.4" width="12.8" height="7.2" rx="3.6"></rect>
+        <circle cx="5.2" cy="8" r="1.15" fill="#0891B2" stroke="none"></circle>
+      </svg>
+      <span>DSH Live Island</span>
+    </div>
+    <nav class="links" aria-label="页面导航">
+      <a href="#features">功能</a>
+      <a href="#plugins">插件</a>
+      <a href="#commands">斜杠命令</a>
+      <a href="#install">安装</a>
+      <a href="https://github.com/ShuoweiFu/DSH-Live-Island" target="_blank" rel="noopener">GitHub ↗</a>
+      <button type="button" class="icon-btn" id="themeToggle" aria-label="切换浅色 / 深色主题" title="切换浅色 / 深色主题">◐</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero" id="top">
+    <div>
+      <p class="kicker mono">SYS.01 / LIVE ISLAND · DSH PLUGIN</p>
+      <h1>藏在屏幕顶部的<br>一块活灵动岛</h1>
+      <p class="lead">DSH Live Island 是从 DSH Theme Engine 提取出来的独立 DeepSeek Harness 插件：软件内与桌面级置顶悬浮窗渲染的是<b>同一份客户端包、同一套组件与样式</b>，只保留灵动岛本身，不依赖液态玻璃与壁纸模块。</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="#install">安装方式</a>
+        <a class="btn" href="https://github.com/ShuoweiFu/DSH-Live-Island" target="_blank" rel="noopener">查看 GitHub 仓库 ↗</a>
+        <a class="btn" href="docs/DETAIL.md">实现细节文档</a>
+      </div>
+      <div class="meta-row">
+        <span><b>Windows</b> 桌面版 DSH</span>
+        <span><b>8</b> 种语言</span>
+        <span><b>Apache-2.0</b></span>
+        <span><b>v0.1.0</b></span>
+      </div>
+    </div>
+    <div>
+      <div class="stage" aria-label="灵动岛外观模拟演示">
+        <span class="stage-label mono">SIMULATED PREVIEW · 模拟演示</span>
+        <div class="mock-wrap" id="mockWrap">
+          <div class="mock-pill" id="mockPill" role="button" tabindex="0" aria-expanded="false" aria-label="展开或收起灵动岛模拟预览">
+            <span class="mock-orb" aria-hidden="true"></span>
+            <span class="mock-copy"><small>工具运行中</small><b>多平台代码翻译插件开发</b></span>
+            <span class="mock-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="mock-chip">i7-12700H 17% 56°C</span>
+          </div>
+          <div class="mock-panel" id="mockPanel">
+            <div class="mock-clock"><b>21:44</b><span>December 19 · 谷时 · 杭州 12°C</span></div>
+            <div class="mock-card">
+              <div class="mock-card-head"><span>性能监控 · 每核</span><span class="mono" style="color:rgba(246,248,252,.55)">CPU #0</span></div>
+              <div class="mock-core">
+                <div><i style="height:8px"></i>#1 27% 66°C</div>
+                <div><i style="height:12px"></i>#2 34% 72°C</div>
+                <div><i style="height:15px"></i>#3 49% 76°C</div>
+                <div><i style="height:14px"></i>#4 47% 74°C</div>
+                <div><i style="height:9px"></i>#5 27% 64°C</div>
+                <div><i style="height:11px"></i>#6 32% 70°C</div>
+                <div><i style="height:5px"></i>#7 12% 55°C</div>
+                <div><i style="height:4px"></i>#8 8% 54°C</div>
+              </div>
+            </div>
+            <div class="mock-card">
+              <div class="mock-card-head"><span>思维导图 · /mind</span><span class="mono" style="color:rgba(246,248,252,.55)">MINDMAP</span></div>
+              <div class="mock-tree">
+                <em>多平台翻译插件</em>
+                <ul>
+                  <li>性能监控 <ul><li>每核占用率 / 温度 / 电压</li></ul></li>
+                  <li>音频监控 <ul><li>只在收起态显示音柱</li></ul></li>
+                  <li>画板 <ul><li>独立窗口，大小 = DSH 的一半</li></ul></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="stage-hint"><span>点击胶囊展开 / 收起</span><span>模拟演示 · 不连接本地 DSH</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <p class="kicker mono">SYS.02 / CAPABILITIES</p>
+    <h2>核心能力</h2>
+    <p class="lead">以下功能均来自本仓库真实实现（<span class="inline-code">host/</span>、<span class="inline-code">client/src/</span> 与 <span class="inline-code">docs/DETAIL.md</span>）。</p>
+    <div class="grid">
+      <article class="card"><span class="num">01</span><h3>灵动岛投影</h3><p>胶囊 + 展开控制台：会话状态、多任务轮询 <code>1/N</code>、审批 / 提问、上下文用量、天气与时钟、专注计时。</p></article>
+      <article class="card"><span class="num">02</span><h3>性能监控 · 每核</h3><p>LibreHardwareMonitor 真温度；点 CPU 展开每核占用率、每核温度与每核电压，另有 GPU / 内存 / 网络 / 磁盘。</p></article>
+      <article class="card"><span class="num">03</span><h3>桌面级灵动岛</h3><p>置顶透明 WPF + WebView2 外壳，页面由宿主回环服务托管并加载同一份客户端包；悬停展开、位置与缩放跟随设置。</p></article>
+      <article class="card"><span class="num">04</span><h3>斜杠命令 /mind /see /use</h3><p><code>/mind</code> 让 AI 先输出 mindmap 代码块，岛只展开显示思维导图；<code>/see</code>、<code>/use</code> 调用桌面截图与键鼠工具。</p></article>
+      <article class="card"><span class="num">05</span><h3>画板窗口</h3><p>岛内只做管理（列表、新建、本地打开、另存为、删除），绘制在独立窗口中打开，尺寸为 DSH 窗口的一半。</p></article>
+      <article class="card"><span class="num">06</span><h3>材质与浅 / 深主题</h3><p>auto / liquid / frost / glass(毛玻璃) / custom(自定义背景)；透明度、模糊、饱和度、亮度、高光、颗粒可调。</p></article>
+      <article class="card"><span class="num">07</span><h3>动画优先</h3><p>岛展开 / 收起期间让壁纸渲染器让路约 0.7s；抽屉动画只走合成层（transform / opacity），并去掉 clip-path 过渡。</p></article>
+      <article class="card"><span class="num">08</span><h3>同一份 UI，两个宿主</h3><p>软件内 <code>shell.overlay</code> 与桌面 WebView2 页面共用 <code>client/client.js</code> 与 <code>island-desktop.css</code>，不是另画一套。</p></article>
+      <article class="card"><span class="num">09</span><h3>八种语言</h3><p>简中 / English / 日本語 / Deutsch / Español / Français / Português / Русский 字典键集合一致（704 键）。</p></article>
+    </div>
+  </section>
+
+  <section id="plugins">
+    <p class="kicker mono">SYS.03 / PLUGIN MARKET</p>
+    <h2>灵动岛插件市场</h2>
+    <p class="lead">可选插件默认关闭、按需开启；市场最底部是开发者工具（小开关 + 可复制给 AI 的提示词）。</p>
+    <div class="grid">
+      <article class="card"><span class="num">ISLAND</span><h3>性能监控</h3><p>真温度、GPU 3D / 显存、内存、网络、磁盘；每核占用率 / 温度 / 电压详情。</p></article>
+      <article class="card"><span class="num">ISLAND</span><h3>音频监控</h3><p>SMTC 正在播放媒体；只在收起胶囊以动态音柱呈现，展开态不显示图形界面。</p></article>
+      <article class="card"><span class="num">ISLAND</span><h3>番茄时钟 / 每日签到</h3><p>15 / 25 / 45 分钟专注计时与每日人品、宜忌、连续签到。</p></article>
+      <article class="card"><span class="num">ISLAND</span><h3>思维导图</h3><p><code>/mind</code> 生成专属 mindmap 格式并渲染成树；完整面板里位于最底部。</p></article>
+      <article class="card"><span class="num">ISLAND</span><h3>系统级通知</h3><p>汇总等待审批、提问、失败、完成的会话事件。</p></article>
+      <article class="card"><span class="num">TOOL</span><h3>画板</h3><p>画板管理卡片 + 独立 WebView2 绘制窗口（画笔 / 橡皮 / 色板 / 撤销 / 保存 / 本地打开 / 另存为）。</p></article>
+      <article class="card"><span class="num">TOOL</span><h3>提权至系统</h3><p>一键开启桌面级置顶灵动岛悬浮窗；运行中隐藏软件内岛避免双岛重叠。</p></article>
+      <article class="card"><span class="num">FUN</span><h3>娱乐</h3><p>扫雷、翻牌记忆、成语接龙。</p></article>
+      <article class="card"><span class="num">DEV</span><h3>开发者工具</h3><p>不是插件：市场底部开关 + 给 AI 的提示词（islandPlugins 键、导入格式、斜杠命令、样式变量）。</p></article>
+    </div>
+  </section>
+
+  <section id="commands">
+    <p class="kicker mono">SYS.04 / SLASH COMMANDS</p>
+    <h2>斜杠命令与桌面工具</h2>
+    <div class="split">
+      <div class="panel">
+        <h3>宿主命令（输入框 <span class="inline-code">/</span> 菜单）</h3>
+        <dl class="cmd-line">
+          <dt>/mind &lt;请求&gt;</dt>
+          <dd>在请求前加一段指令：先输出 mindmap 代码块（首行 <span class="inline-code"># 根主题</span>，之后 <span class="inline-code">- 子节点</span>，每 2 空格一级），岛自动只展开显示这张导图。</dd>
+          <dt>/see [问题]</dt>
+          <dd>让 AI 调用 <span class="inline-code">desktop_screenshot</span> 截取并查看当前桌面再回答。</dd>
+          <dt>/use &lt;任务&gt;</dt>
+          <dd>让 AI 调用 <span class="inline-code">desktop_screenshot</span> + <span class="inline-code">desktop_input</span> 完成鼠标 / 键盘操作。</dd>
+        </dl>
+        <p style="margin:12px 0 0;color:var(--muted);font-size:12.5px">命令通过 <span class="inline-code">agent.followup</span> 投递一条用户消息；工具通过 <span class="inline-code">ctx.get('tools').register</span> 注册。</p>
+      </div>
+      <div class="panel">
+        <h3>mindmap 专属格式</h3>
+        <pre class="code">```mindmap
+# 主题
+- 分支一
+  - 要点 A
+  - 要点 B
+- 分支二
+  - 要点 C
+```</pre>
+        <p style="margin:10px 0 0;color:var(--muted);font-size:12.5px">宿主从 <span class="inline-code">assistant/message</span> 事件中提取最后一个 mindmap 块写入会话状态；客户端 <span class="inline-code">islandParseMindmap</span> 解析成树。</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <p class="kicker mono">SYS.05 / QUICK START</p>
+    <h2>三步上手</h2>
+    <div class="steps">
+      <div class="step"><span class="num">STEP 01</span><h3>安装</h3><p>打包或在 DSH 中用 <span class="inline-code">plugin_manager install_bundle</span> 指向本目录 / tgz。</p></div>
+      <div class="step"><span class="num">STEP 02</span><h3>刷新 / 重启</h3><p>客户端改动后刷新页面；宿主代码改动后重启 DSH。侧栏出现「灵动岛」面板。</p></div>
+      <div class="step"><span class="num">STEP 03</span><h3>按需开启</h3><p>在设置或插件市场开启性能监控、画板、提权至系统等插件。</p></div>
+    </div>
+    <div class="split" style="margin-top:22px">
+      <div class="panel">
+        <h3>安装命令</h3>
+        <pre class="code" id="installCmd">plugin_manager install_bundle target="D:\Deepseek\DSH-Live-Island"</pre>
+        <div class="copy-row"><button type="button" class="copy-btn" id="copyInstall">复制命令</button><span class="mono" id="copyHint"></span></div>
+      </div>
+      <div class="panel">
+        <h3>构建与测试</h3>
+        <pre class="code">npm run build:client   # 重建 client/client.js + client/island-desktop.css
+npm run check          # 校验产物与源码同步
+npm test               # 宿主 / 客户端投影 / 八语字典测试</pre>
+      </div>
+    </div>
+    <p class="note">与 DSH Theme Engine 共存：共用 <span class="inline-code">localStorage['dsh-liquid-glass.settings.v3']</span>（只读写 island 相关键）并沿用 <span class="inline-code">/liquid-glass/island/*</span> 路由；若两者都开启灵动岛会出现两个岛，保留一个即可。性能监控的每核温度 / 电压需要本机有 LibreHardwareMonitor DLL；桌面岛与画板窗口需要 WebView2 Runtime（SDK DLL 自动从常见目录缓存到 <span class="inline-code">~/.dsh/island-webview-lib</span>）。</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <span>DSH Live Island · v0.1.0 · Apache-2.0 · 提取自 <a href="https://github.com/ShuoweiFu/DSH-Theme-Engine" target="_blank" rel="noopener">DSH Theme Engine</a></span>
+    <span class="mono">SYS.END / LIVE ISLAND</span>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    "use strict";
+    var root = document.documentElement;
+    var toggle = document.getElementById("themeToggle");
+    if (toggle) {
+      toggle.addEventListener("click", function () {
+        var dark = root.getAttribute("data-theme") === "dark";
+        if (dark) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", "dark");
+        try { localStorage.setItem("dsh-live-island.site.theme", dark ? "light" : "dark"); } catch (e) {}
+      });
+    }
+    var wrap = document.getElementById("mockWrap");
+    var pill = document.getElementById("mockPill");
+    function flip() {
+      if (!wrap || !pill) return;
+      var open = wrap.classList.toggle("open");
+      pill.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    if (pill) {
+      pill.addEventListener("click", flip);
+      pill.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); flip(); }
+      });
+    }
+    var copyBtn = document.getElementById("copyInstall");
+    var hint = document.getElementById("copyHint");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", function () {
+        var text = (document.getElementById("installCmd") || {}).textContent || "";
+        function done(ok) {
+          if (hint) hint.textContent = ok ? "COPIED" : "COPY FAILED";
+          setTimeout(function () { if (hint) hint.textContent = ""; }, 1600);
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+          } else { done(false); }
+        } catch (e) { done(false); }
+      });
+    }
+  })();
+</script>
+</body>
+</html>

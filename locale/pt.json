@@ -1,0 +1,7 @@
+{
+	"meta": {
+		"title": "Live Island",
+		"description": "A ilha dinâmica de desktop para o DeepSeek Harness: estado da sessão, aprovações/perguntas, monitor de desempenho, uma dúzia de plugins opcionais, mapa mental /mind, a ilha de desktop WebView2 e uma janela de desenho separada.",
+		"detail": "docs/DETAIL.md"
+	}
+}

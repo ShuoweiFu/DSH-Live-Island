@@ -1,0 +1,63 @@
+{
+  "name": "dsh-live-island",
+  "version": "0.1.0",
+  "description": "DSH Live Island: the Dynamic Island overlay of DSH Theme Engine extracted into a standalone DeepSeek Harness plugin — plugins, /mind mindmap, desktop WebView2 island, canvas window.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShuoweiFu/DSH-Live-Island.git"
+  },
+  "homepage": "https://github.com/ShuoweiFu/DSH-Live-Island",
+  "bugs": {
+    "url": "https://github.com/ShuoweiFu/DSH-Live-Island/issues"
+  },
+  "type": "module",
+  "main": "index.js",
+  "os": [
+    "win32"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "scripts": {
+    "build": "node scripts/build-client.mjs",
+    "build:client": "node scripts/build-client.mjs",
+    "check": "node scripts/build-client.mjs --check",
+    "test": "node --test tests/island.test.mjs tests/island-client.test.mjs tests/locale.test.mjs"
+  },
+  "files": [
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "index.js",
+    "client",
+    "locale",
+    "docs",
+    "cordis.patch.yml",
+    "icon.svg",
+    "host",
+    "scripts"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-theme",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

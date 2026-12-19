@@ -1,0 +1,45 @@
+# DSH Live Island — 实现细节
+
+本仓库是 [DSH Theme Engine](https://github.com/ShuoweiFu/DSH-Theme-Engine) 中灵动岛部分的独立提取；主题引擎的液态玻璃 / 壁纸引擎 / 壁纸本体模块不在此仓库。
+
+## 宿主（host/）
+
+- **`host/island.js`**：`mountIsland(ctx)` 挂载整个岛控制面。
+  - 监听 `session/created / session/disposed / session/event / agent/status / agent/error / subagent/start / subagent/end`，把事件折叠为会话记录（状态、轮次、工具、上下文压力、用量、审批/提问、最近助手消息里的 ` ```mindmap ` 块等），通过 `cachedState()` 输出状态快照。
+  - 注册 `/liquid-glass/island/*` HTTP 路由（state/health/capabilities/config/jump/jump-ack/tools/*）。
+  - 持久化：`~/.dsh/dsh-island-config.json`（配置）、`~/.dsh/dsh-island-usage.json`（令牌用量）、`~/.dsh/dsh-island-desktop.json`（桌面岛开关/设置信封）。
+  - 注册宿主斜杠命令（`ctx.get('commands')`）：`mind` / `see` / `use`，处理器用 `agent.followup({ id, role:'user', content:[{type:'text',text}], source:{kind:'user'} })` 投递用户消息。
+  - 注册模型工具（`ctx.get('tools')`）：`desktop_screenshot`（截图并返回路径文本）与 `desktop_input`（鼠标/键盘控制，物理像素坐标）。
+  - 桌面岛钩子：`desktopSnapshot()` 把 `desktopIsland` 置 false（否则桌面页里同一个 `IslandOverlay` 会隐藏自己）并附带设置信封；`onPerfDemand` / `onDisable` / `onSettings` / `canvas`。
+- **`host/island-perf.js`**：PowerShell 5.1 采样进程，加载 LibreHardwareMonitorLib（复制到 `~/.dsh/island-lhm-lib` 并去 `Zone.Identifier`）。输出 CPU Package / Core Max / Core Average、每核负载/温度/电压（`cm: [{n,l,t,v}]`，P-Core 线程合并、E-Core 独立）、GPU 3D 与显存、磁盘温度、磁盘/网络速率、SMTC 正在播放媒体与 `Win32_*` 静态硬件信息。`createPerfSampler()` 按需启动（`perf=1` 时），空闲 20s 自动停止。
+- **`host/island-tools.js`**：
+  - 截图（CopyFromScreen → `Pictures\DSH-Screenshots`）、管理员探测、SendKeys、鼠标/键盘 `desktopInput`。
+  - **桌面级灵动岛**：`startDesktopIsland(getSnapshot, options)` 起一个仅绑定 `127.0.0.1` 的回环 HTTP 服务（托管 `/island.html`、`/island.css`、`/bundle.js`、`/size`、`/state`、`/liquid-glass/island/*` 等），并 spawn 一个 WPF 透明置顶窗 + WebView2 控件（`DSH_ISLAND_WV` 指向缓存好的 `Microsoft.Web.WebView2.Core.dll / .Wpf.dll / WebView2Loader.dll`）。
+  - 窗口背景用 `FromArgb(1,0,0,0)`（1/255 黑）而不是全透明：`AllowsTransparency` 分层窗口 alpha 全 0 时会被 Windows 命中测试跳过、点击穿透。页面 CSS 固定 `--island-expanded-w: 640px`、面板 `max-height: 620px`，并按渲染尺寸 `POST /size`；外壳每 250ms 拉 `/state` 按 `uiSize` 调整窗口尺寸、按 `layout.position` 锚定居中/左/右。
+- **`host/island-desktop-page.js`**：桌面窗口加载的独立页面。内联一套迷你 React 兼容运行时（`createElement` / `Fragment` / hooks / `Component` 占位 + DOM reconciler、事件映射、SVG 属性转换）和假的 `ctx`，从 `/state` 读整份设置写入 `localStorage`，动态加载 `/bundle.js`（就是 `client/client.js`），调用插件 `apply(ctx)` 并挂载 `shell.overlay` 注册的 `IslandOverlay`。**桌面端与软件内用同一份组件/DOM/CSS**。设置信封变化时 `location.reload()` 重新挂载；页面内 `localStorage.setItem(STORAGE_KEY, …)` 被拦截后回写宿主。
+- **`host/island-canvas.js`**：画板存储 `~/.dsh/island-canvases/*.json`（PNG dataURL）；`handleCanvasOp(op, payload)` 处理 `list / create / get / save / delete / import / export / open`；本地打开/另存为通过 `powershell -Sta` 调 `Microsoft.Win32.OpenFileDialog / SaveFileDialog`；`openCanvasWindow()` 起一次性回环服务 + WPF WebView2 窗口（标题「灵动岛画板」），尺寸 = DSH 窗口的一半（软件版由客户端上报 `screenX/outerWidth`；桌面版由宿主查 `Get-Process 'DeepSeek Harness'` 主窗口矩形）。
+- **`index.js`**：`export const name = 'live-island'; export const inject = ['webServer'];`，`apply(ctx)` 调用 `mountIsland(ctx)` 并在 `ctx.effect` 清理时逐个 dispose。
+
+## 客户端（client/src/）
+
+构建：`scripts/build-client.mjs` 按顺序拼接 `_prologue`, `00-core`, 八语 `02-locale*`, `07-styles`, `11-ui`, `16-island`, `20-apply`, `_epilogue` 为 `client/client.js`，同时从 `07-styles.js` 抽出 `CSS` 模板输出 `client/island-desktop.css`（`--check` 同时校验两者）。
+
+- **`00-core.js`**：`API = "/liquid-glass"`、`STORAGE_KEY = "dsh-liquid-glass.settings.v3"`、`ISLAND_SETTINGS_DEFAULTS`、`normalizeIslandSettings()`（只归一化岛相关键，保留共享存储里主题引擎的其它键）、`readIslandSettings / persistIslandSettings`。
+- **`16-island.js`**：全部岛组件与投影逻辑：`islandPerfView` / `IslandPerfCard`（简版 / 详版 / 每核网格）、`IslandPluginCards`（顺序：番茄时钟、签到、通知、画板、娱乐、提权、…、最底部思维导图）、`IslandPomodoroCard`、`islandAudioView`（收起态 `.lg-island-audio-wave` 音柱）、`IslandCheckinCard`、`IslandMindmapCard` + `islandParseMindmap` / `IslandMindTree`（解析专属 mindmap 格式渲染树）、`IslandNoticeCard`、`IslandCanvasCard`（画板管理）、`IslandArcadeCard`（扫雷/翻牌/成语接龙）、`IslandElevateCard`（桌面岛开关）、`createIslandHostClient`（轮询 `/liquid-glass/island/state?wait=1&since=…`）、`islandMaterialConfig`（材质变量，含 `islandCustomBackground(customColor)` 占位极光算法）、`islandLayoutConfig`、`islandThemeConfig`、`makeIslandOverlay`、`registerIsland`。
+  - `/mind` 局部展开：`statusRows` 行携带 `mindmap: {raw, at}`；新导图出现（`lastMindRef` 变化）→ `mindOnly=true` + `pinned=true`，抽屉只渲染 `li2-mind-only` 面板（导图树 + `×` 收起），不显示完整面板；收起后手动展开是完整面板，思维导图卡片在底部（需滚动）。
+  - 动画让路：`expanded / mindOnly` 变化时写 `window.__lgIslandBusyUntil = Date.now() + 680`。
+- **`20-apply.js`**：`apply(ctx)` —— 设置存储（`useSyncExternalStore` + `setSettings` 归一化/持久化）、locale（`ctx.get("locale")`）、注入样式、`PluginMarket`（含市场底部开发者工具：开关 + `ISLAND_DEV_PROMPT` 提示词 + 复制按钮）、`IslandSettingsPanel`（灵动岛 tab：主题 / 天气城市 / 材质与自定义背景颜色 / 布局；插件市场 tab）、注册 `main`（key `live-island`）与 `sidebar.panellist`、调用 `registerIsland(ctx, deps)`。
+- **`07-styles.js`**：样式（岛 v2-v7、插件卡片、画板管理列表、思维导图树、市场与开发者工具、设置页控件等）。提取仓库里附带一条重置：`pre, pre code, code, kbd, samp { color: revert !important; }`，抵消原主题引擎的全局代码配色规则。
+
+## 生命周期 / 数据流
+
+1. DSH 宿主事件 → `host/island.js` 记录 → `cachedState()`（`rev` 递增）。
+2. 客户端 `createIslandHostClient` 长轮询 `/liquid-glass/island/state` → `IslandOverlay` 渲染（软件内 `shell.overlay`）。
+3. 开启桌面岛：客户端 POST `/island/tools/desktop-island {on:true, settings:信封}` → 宿主 spawn WPF+WebView2 → 页面 `/island.html` 加载 `/bundle.js` + `/island.css` 渲染同一套 `IslandOverlay`；软件内岛检测 `hostState.desktopIsland === true` 自动隐藏。
+4. 设置同步：客户端 `desktopSettingsKey = { settings, layout, theme }` POST `/island/tools/desktop-settings` → 宿主写入 `/state.settings` → 桌面页发现信封变化重载。
+
+## 测试
+
+- `tests/island.test.mjs`：宿主状态折叠、配置归一化、用量计价、`mountIsland` 路由、性能采样归一化、导图提取、`/mind /see /use` 命令与工具注册。
+- `tests/island-client.test.mjs`：把 `16-island.js` 放进 vm 沙箱直接测投影与工具函数。
+- `tests/locale.test.mjs`：八语字典键集合/顺序/占位符一致（704 键）与 `locale/*.json` 元数据。
