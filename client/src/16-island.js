@@ -1066,35 +1066,227 @@
 			return root;
 		}
 
-		function islandMindTree(node, keyPath) {
-			return h(
-				"li",
-				{ key: keyPath, className: "li2-mind-item" },
-				h("span", { className: "li2-mind-text" }, node.text),
-				node.children && node.children.length
-					? h(
-							"ul",
-							{ className: "li2-mind-children" },
-							node.children.map((child, index) => islandMindTree(child, keyPath + "-" + index))
-						)
-					: null
-			);
+		// WPS 风格思维导图: 根主题居中, 一级分支左右均分并各自着色, 子分支逐级展开,
+		// 所有连线用三次贝塞尔曲线; 节点尺寸先隐藏测量再按布局绝对定位。
+		const ISLAND_MIND_COLORS = ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#06B6D4", "#EC4899", "#84CC16"];
+		const ISLAND_MIND_ROOT_COLOR = "#4d6bfe";
+
+		function islandMindLayout(tree, sizes) {
+			const sizeOf = (key, depth) => {
+				const s = sizes && typeof sizes.get === "function" ? sizes.get(key) : null;
+				const fallback = { w: depth === 0 ? 150 : depth === 1 ? 118 : 132, h: depth === 0 ? 44 : 30 };
+				return s && s.w > 0 && s.h > 0 ? s : fallback;
+			};
+			const rootSize = sizeOf("r", 0);
+			const children = Array.isArray(tree.children) ? tree.children.slice(0, 16) : [];
+			// WPS 默认脑图: 一级分支前半在右、后半在左
+			const half = Math.ceil(children.length / 2);
+			const rightKids = children.slice(0, half);
+			const leftKids = children.slice(half);
+			const V_GAP = 8;
+			const H_GAP = 26;
+			const PAD = 6;
+			const buildSide = (kids, side, baseIndex) => {
+				const records = [];
+				let cursor = 0;
+				const colWidths = [];
+				const place = (node, depth, key, colorIdx, parentKey) => {
+					const sz = sizeOf(key, depth);
+					if (!colWidths[depth] || sz.w > colWidths[depth]) colWidths[depth] = sz.w;
+					const rec = { key: key, node: node, depth: depth, w: sz.w, h: sz.h, colorIdx: colorIdx, parentKey: parentKey, y: 0, children: [] };
+					const sub = Array.isArray(node.children) ? node.children.slice(0, 16) : [];
+					if (!sub.length) {
+						rec.y = cursor;
+						cursor += sz.h + V_GAP;
+					} else {
+						const placed = sub.map((child, i) => place(child, depth + 1, key + "." + i, colorIdx, key));
+						rec.children = placed;
+						const firstCenter = placed[0].y + placed[0].h / 2;
+						const lastCenter = placed[placed.length - 1].y + placed[placed.length - 1].h / 2;
+						rec.y = (firstCenter + lastCenter) / 2 - sz.h / 2;
+					}
+					records.push(rec);
+					return rec;
+				};
+				const top = kids.map((child, i) => place(child, 1, "r." + (baseIndex + i), (baseIndex + i) % ISLAND_MIND_COLORS.length, "r"));
+				if (!top.length) return null;
+				const firstC = top[0].y + top[0].h / 2;
+				const lastC = top[top.length - 1].y + top[top.length - 1].h / 2;
+				const sideCenter = top.length === 1 ? firstC : (firstC + lastC) / 2;
+				let minY = 0;
+				let maxY = 0;
+				const maxDepthSeen = 1;
+				for (const rec of records) {
+					minY = Math.min(minY, rec.y - sideCenter);
+					maxY = Math.max(maxY, rec.y + rec.h - sideCenter);
+				}
+				const maxDepth = records.reduce((m, rec) => Math.max(m, rec.depth), maxDepthSeen);
+				const colX = [];
+				let acc = H_GAP;
+				for (let d = 1; d <= maxDepth; d += 1) {
+					colX[d] = acc;
+					acc += (colWidths[d] || 0) + H_GAP;
+				}
+				return { side: side, records: records, sideCenter: sideCenter, minY: minY, maxY: maxY, colX: colX, colWidths: colWidths, maxDepth: maxDepth, width: acc, kids: top };
+			};
+			const right = buildSide(rightKids, 1, 0);
+			const left = buildSide(leftKids, -1, half);
+			let halfH = rootSize.h / 2;
+			if (right) halfH = Math.max(halfH, -right.minY, right.maxY);
+			if (left) halfH = Math.max(halfH, -left.minY, left.maxY);
+			const centerY = halfH + PAD;
+			const rootX = PAD + (left ? left.width : 0);
+			const rootY = centerY - rootSize.h / 2;
+			const width = PAD * 2 + (left ? left.width : 0) + rootSize.w + (right ? right.width : 0);
+			const height = centerY + halfH + PAD;
+			const nodes = [{ key: "r", text: tree.text, depth: 0, color: ISLAND_MIND_ROOT_COLOR, x: rootX, y: rootY, w: rootSize.w, h: rootSize.h }];
+			const edges = [];
+			const emitSide = (sideData) => {
+				if (!sideData) return;
+				const dir = sideData.side;
+				const placeRec = (rec, parentBox) => {
+					const colW = sideData.colWidths[rec.depth] || rec.w;
+					const x = dir === 1 ? rootX + rootSize.w + sideData.colX[rec.depth] + (colW - rec.w) / 2 : rootX - sideData.colX[rec.depth] - (colW - rec.w) / 2 - rec.w;
+					const y = centerY + (rec.y - sideData.sideCenter);
+					const box = { x: x, y: y, w: rec.w, h: rec.h };
+					const color = ISLAND_MIND_COLORS[rec.colorIdx % ISLAND_MIND_COLORS.length];
+					nodes.push({ key: rec.key, text: rec.node.text, depth: rec.depth, color: color, x: x, y: y, w: rec.w, h: rec.h });
+					const startX = dir === 1 ? parentBox.x + parentBox.w : parentBox.x;
+					const startY = parentBox.y + parentBox.h / 2;
+					const endX = dir === 1 ? x : x + rec.w;
+					const endY = y + rec.h / 2;
+					const dx = Math.abs(endX - startX);
+					const k = Math.max(14, Math.min(dx * 0.55, 48));
+					const c1 = dir === 1 ? startX + k : startX - k;
+					const c2 = dir === 1 ? endX - k : endX + k;
+					edges.push({
+						d: "M " + startX.toFixed(1) + " " + startY.toFixed(1) + " C " + c1.toFixed(1) + " " + startY.toFixed(1) + ", " + c2.toFixed(1) + " " + endY.toFixed(1) + ", " + endX.toFixed(1) + " " + endY.toFixed(1),
+						color: color,
+						width: rec.depth === 1 ? 2.6 : 1.6,
+						depth: rec.depth
+					});
+					for (const child of rec.children || []) placeRec(child, box);
+				};
+				const rootBox = { x: rootX, y: rootY, w: rootSize.w, h: rootSize.h };
+				for (const topRec of sideData.kids) placeRec(topRec, rootBox);
+			};
+			emitSide(right);
+			emitSide(left);
+			return { width: Math.ceil(width), height: Math.ceil(height), nodes: nodes, edges: edges };
+		}
+
+		function islandMindNodeClass(depth) {
+			if (depth === 0) return "li2-mw-node li2-mw-root";
+			if (depth === 1) return "li2-mw-node li2-mw-branch";
+			if (depth === 2) return "li2-mw-node li2-mw-leaf li2-mw-leaf-2";
+			return "li2-mw-node li2-mw-leaf li2-mw-leaf-3";
+		}
+
+		function islandMindSignature(tree) {
+			try {
+				return JSON.stringify(tree);
+			} catch (error) {
+				return String((tree && tree.text) || "");
+			}
 		}
 
 		function IslandMindTree(props) {
 			const tree = props && props.tree;
+			const [layout, setLayout] = useState(null);
+			const measureRef = useRef(null);
+			const sig = tree ? islandMindSignature(tree) : "";
+			useEffect(() => {
+				const box = measureRef.current;
+				if (!box || !tree) return;
+				const sizes = new Map();
+				const els = box.querySelectorAll("[data-mind-key]");
+				for (let i = 0; i < els.length; i += 1) {
+					const el = els[i];
+					const rect = el.getBoundingClientRect();
+					if (rect.width > 0 && rect.height > 0) {
+						sizes.set(el.getAttribute("data-mind-key"), { w: Math.ceil(rect.width) + 2, h: Math.ceil(rect.height) });
+					}
+				}
+				const next = islandMindLayout(tree, sizes);
+				setLayout({ sig: sig, width: next.width, height: next.height, nodes: next.nodes, edges: next.edges });
+			}, [sig]);
 			if (!tree) return null;
+			const ready = Boolean(layout && layout.sig === sig);
+			if (!ready) {
+				const measured = [];
+				const collect = (node, depth, key, color) => {
+					measured.push(
+						h(
+							"div",
+							{ key: key, className: islandMindNodeClass(depth), "data-mind-key": key, style: { "--mind-color": color } },
+							h("span", { className: "li2-mw-text" }, node.text)
+						)
+					);
+					const kids = Array.isArray(node.children) ? node.children : [];
+					for (let i = 0; i < kids.length; i += 1) {
+						const childColor = depth === 0 ? ISLAND_MIND_COLORS[i % ISLAND_MIND_COLORS.length] : color;
+						collect(kids[i], depth + 1, key + "." + i, childColor);
+					}
+				};
+				collect(tree, 0, "r", ISLAND_MIND_ROOT_COLOR);
+				return h(
+					"div",
+					{ className: "li2-mw-tree", "data-ready": "false" },
+					h("div", { className: "li2-mw-measure", ref: measureRef, "aria-hidden": "true" }, measured)
+				);
+			}
 			return h(
 				"div",
-				{ className: "li2-mind-tree" },
-				h("div", { className: "li2-mind-root-node" }, tree.text),
-				tree.children && tree.children.length
-					? h(
-							"ul",
-							{ className: "li2-mind-list" },
-							tree.children.map((child, index) => islandMindTree(child, "m" + index))
+				{ className: "li2-mw-tree", "data-ready": "true" },
+				h(
+					"div",
+					{ className: "li2-mw-scroll" },
+					h(
+						"div",
+						{ className: "li2-mw-canvas", style: { width: layout.width + "px", height: layout.height + "px" } },
+						h(
+							"svg",
+							{
+								className: "li2-mw-lines",
+								width: layout.width,
+								height: layout.height,
+								viewBox: "0 0 " + layout.width + " " + layout.height,
+								"aria-hidden": "true",
+								focusable: "false"
+							},
+							layout.edges.map((edge, index) =>
+								h("path", {
+									key: "e" + index,
+									d: edge.d,
+									fill: "none",
+									stroke: edge.color,
+									strokeWidth: edge.width,
+									strokeLinecap: "round",
+									strokeLinejoin: "round",
+									opacity: edge.depth === 1 ? "0.92" : "0.78"
+								})
+							)
+						),
+						layout.nodes.map((node) =>
+							h(
+								"div",
+								{
+									key: node.key,
+									className: islandMindNodeClass(node.depth),
+									"data-depth": node.depth,
+									style: {
+										left: node.x + "px",
+										top: node.y + "px",
+										width: node.w + "px",
+										height: node.h + "px",
+										"--mind-color": node.color
+									}
+								},
+								h("span", { className: "li2-mw-text" }, node.text)
+							)
 						)
-					: null
+					)
+				)
 			);
 		}
 

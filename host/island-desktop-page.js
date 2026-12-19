@@ -529,7 +529,8 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
         return oldFiber;
       }
       if (oldFiber) unmountFiber(oldFiber);
-      var dom = document.createElement(type);
+      var useSvgNs = type === "svg" || (parentDom && parentDom.namespaceURI === SVG_NS);
+      var dom = useSvgNs ? document.createElementNS(SVG_NS, type) : document.createElement(type);
       var host = { kind: "host", type: type, dom: dom, props: {}, kids: [], parentDom: parentDom, vnode: vnode };
       var props = vnode.props || {};
       patchProps(dom, {}, props);

@@ -8,7 +8,7 @@
 		// the same endpoints the original bundled island used (see host/island.js).
 		const API = "/liquid-glass";
 		/** Bumped by scripts/build-client.mjs with the wall clock. */
-		const CLIENT_BUILD = "v.26.12.19.223609";
+		const CLIENT_BUILD = "v.26.12.19.225914";
 		/** Shared with Theme Engine so an existing island configuration keeps working. */
 		const STORAGE_KEY = "dsh-liquid-glass.settings.v3";
 		/** Selected locale tag; kept in sync by apply() so uiT() has a copy. */
@@ -16447,94 +16447,148 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 }
 
 /* 思维导图 */
-/* /mind 思维导图: 专属 mindmap 代码块格式渲染成带连接线的树 */
-.lg-island-panel-v2 .li2-mind-tree {
-	display: flex;
-	flex-direction: column;
-	align-items: stretch;
-	gap: 0;
-	min-width: 0;
-	color: var(--island-ink);
-	font-size: 11px;
-	line-height: 1.45;
-}
-
-.lg-island-panel-v2 .li2-mind-root-node {
-	align-self: center;
-	max-width: 90%;
-	padding: 4px 12px;
-	border-radius: 999px;
-	border: 0.5px solid color-mix(in srgb, var(--island-accent) 55%, transparent);
-	background: color-mix(in srgb, var(--island-accent) 16%, transparent);
-	color: var(--island-ink);
-	font-size: 11.5px;
-	font-weight: 600;
-	text-align: center;
-	word-break: break-word;
-}
-
-.lg-island-panel-v2 .li2-mind-tree ul {
-	list-style: none;
-	margin: 0;
-	padding: 0;
-}
-
-.lg-island-panel-v2 .li2-mind-list {
-	margin-top: 8px !important;
-	padding-left: 0 !important;
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-}
-
-.lg-island-panel-v2 .li2-mind-item {
+/* /mind 思维导图: WPS 风格脑图 —— 居中根主题 + 左右彩色分支 + 贝塞尔曲线 + 圆角节点 */
+.lg-island-panel-v2 .li2-mw-tree {
 	position: relative;
 	min-width: 0;
-	padding-left: 12px;
-	border-left: 1px solid rgb(var(--island-tint, 255 255 255) / 0.16);
-	margin-left: 4px;
+	color: var(--island-ink);
 }
 
-.lg-island-panel-v2 .li2-mind-item::before {
-	content: "";
+.lg-island-panel-v2 .li2-mw-tree[data-ready="false"] {
+	min-height: 96px;
+}
+
+.lg-island-panel-v2 .li2-mw-measure {
+	position: absolute;
+	left: -99999px;
+	top: 0;
+	width: 240px;
+	visibility: hidden;
+	pointer-events: none;
+}
+
+.lg-island-panel-v2 .li2-mw-measure .li2-mw-node {
+	position: relative;
+	left: auto !important;
+	top: auto !important;
+	display: inline-block;
+	width: max-content;
+	height: auto;
+	margin: 3px;
+}
+
+.lg-island-panel-v2 .li2-mw-scroll {
+	overflow-x: auto;
+	overflow-y: hidden;
+	padding: 2px 2px 4px;
+	scrollbar-width: thin;
+	scrollbar-color: rgb(var(--island-tint, 255 255 255) / 0.22) transparent;
+}
+
+.lg-island-panel-v2 .li2-mw-scroll::-webkit-scrollbar {
+	height: 5px;
+}
+
+.lg-island-panel-v2 .li2-mw-scroll::-webkit-scrollbar-thumb {
+	background: rgb(var(--island-tint, 255 255 255) / 0.22);
+	border-radius: 3px;
+}
+
+.lg-island-panel-v2 .li2-mw-canvas {
+	position: relative;
+	margin: 0 auto;
+}
+
+.lg-island-panel-v2 .li2-mw-lines {
 	position: absolute;
 	left: 0;
-	top: 0.75em;
-	width: 8px;
-	height: 1px;
-	background: rgb(var(--island-tint, 255 255 255) / 0.22);
+	top: 0;
+	overflow: visible;
+	pointer-events: none;
 }
 
-.lg-island-panel-v2 .li2-mind-text {
-	display: inline-block;
-	max-width: 100%;
+.lg-island-panel-v2 .li2-mw-node {
+	position: absolute;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	text-align: center;
+	line-height: 1.35;
+	font-size: 10.5px;
+	white-space: normal;
+	overflow-wrap: anywhere;
 	word-break: break-word;
+}
+
+.lg-island-panel-v2 .li2-mw-text {
+	display: block;
+	max-width: 100%;
+}
+
+.lg-island-panel-v2 .li2-mw-root {
+	z-index: 2;
+	padding: 9px 16px;
+	max-width: 210px;
+	border-radius: 13px;
+	background: linear-gradient(135deg, color-mix(in srgb, var(--island-accent, #6e9bff) 92%, #ffffff 8%), color-mix(in srgb, var(--island-accent, #6e9bff) 62%, #4f46e5 38%));
+	color: #ffffff;
+	font-size: 12.5px;
+	font-weight: 700;
+	letter-spacing: 0.01em;
+	text-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+	box-shadow: 0 8px 20px color-mix(in srgb, var(--mind-color, #4d6bfe) 44%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+
+.lg-island-panel-v2 .li2-mw-root .li2-mw-text {
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.lg-island-panel-v2 .li2-mw-branch {
+	z-index: 2;
+	padding: 6px 12px;
+	max-width: 190px;
+	border-radius: 10px;
+	background: linear-gradient(135deg, color-mix(in srgb, var(--mind-color, #3B82F6) 94%, #ffffff 6%), color-mix(in srgb, var(--mind-color, #3B82F6) 78%, #000000 22%));
+	color: #ffffff;
+	font-size: 11.5px;
+	font-weight: 650;
+	box-shadow: 0 5px 14px color-mix(in srgb, var(--mind-color, #3B82F6) 36%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.28);
+}
+
+.lg-island-panel-v2 .li2-mw-leaf {
+	z-index: 1;
+	padding: 5px 10px;
+	max-width: 200px;
+	border-radius: 9px;
+	border: 1px solid color-mix(in srgb, var(--mind-color, #3B82F6) 46%, transparent);
+	background: color-mix(in srgb, var(--mind-color, #3B82F6) 14%, var(--island-card, rgb(255 255 255 / 0.06)));
 	color: var(--island-ink);
 	font-size: 10.5px;
+	box-shadow: 0 3px 9px rgb(0 0 0 / 0.12);
 }
 
-.lg-island-panel-v2 .li2-mind-children {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-	margin-top: 4px !important;
+.lg-island-panel-v2 .li2-mw-leaf-3 {
+	border-style: dashed;
+	border-color: color-mix(in srgb, var(--mind-color, #3B82F6) 40%, transparent);
+	background: color-mix(in srgb, var(--mind-color, #3B82F6) 9%, transparent);
+	font-size: 10px;
+	color: var(--island-ink-2);
 }
 
 .lg-island-panel-v2 .li2-mind-only {
-	padding: 12px 13px 14px;
+	padding: 12px 14px 14px;
 	border-radius: 16px 16px 28px 28px;
 	background: var(--island-glass-strong, rgb(18 22 31 / 76%));
 	border: 0.5px solid color-mix(in srgb, var(--island-hair) 82%, transparent);
 	border-top: 0;
 }
 
-.lg-island-panel-v2 .li2-mind-only .li2-mind-tree {
-	gap: 6px;
+.lg-island-panel-v2 .li2-mind-only .li2-mw-tree {
 	padding-top: 4px;
-}
-
-.lg-island-panel-v2 .li2-mind-only .li2-mind-text {
-	font-size: 11px;
 }
 
 .lg-island-panel-v2 .li2-mind-close {
@@ -17982,35 +18036,227 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 			return root;
 		}
 
-		function islandMindTree(node, keyPath) {
-			return h(
-				"li",
-				{ key: keyPath, className: "li2-mind-item" },
-				h("span", { className: "li2-mind-text" }, node.text),
-				node.children && node.children.length
-					? h(
-							"ul",
-							{ className: "li2-mind-children" },
-							node.children.map((child, index) => islandMindTree(child, keyPath + "-" + index))
-						)
-					: null
-			);
+		// WPS 风格思维导图: 根主题居中, 一级分支左右均分并各自着色, 子分支逐级展开,
+		// 所有连线用三次贝塞尔曲线; 节点尺寸先隐藏测量再按布局绝对定位。
+		const ISLAND_MIND_COLORS = ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#06B6D4", "#EC4899", "#84CC16"];
+		const ISLAND_MIND_ROOT_COLOR = "#4d6bfe";
+
+		function islandMindLayout(tree, sizes) {
+			const sizeOf = (key, depth) => {
+				const s = sizes && typeof sizes.get === "function" ? sizes.get(key) : null;
+				const fallback = { w: depth === 0 ? 150 : depth === 1 ? 118 : 132, h: depth === 0 ? 44 : 30 };
+				return s && s.w > 0 && s.h > 0 ? s : fallback;
+			};
+			const rootSize = sizeOf("r", 0);
+			const children = Array.isArray(tree.children) ? tree.children.slice(0, 16) : [];
+			// WPS 默认脑图: 一级分支前半在右、后半在左
+			const half = Math.ceil(children.length / 2);
+			const rightKids = children.slice(0, half);
+			const leftKids = children.slice(half);
+			const V_GAP = 8;
+			const H_GAP = 26;
+			const PAD = 6;
+			const buildSide = (kids, side, baseIndex) => {
+				const records = [];
+				let cursor = 0;
+				const colWidths = [];
+				const place = (node, depth, key, colorIdx, parentKey) => {
+					const sz = sizeOf(key, depth);
+					if (!colWidths[depth] || sz.w > colWidths[depth]) colWidths[depth] = sz.w;
+					const rec = { key: key, node: node, depth: depth, w: sz.w, h: sz.h, colorIdx: colorIdx, parentKey: parentKey, y: 0, children: [] };
+					const sub = Array.isArray(node.children) ? node.children.slice(0, 16) : [];
+					if (!sub.length) {
+						rec.y = cursor;
+						cursor += sz.h + V_GAP;
+					} else {
+						const placed = sub.map((child, i) => place(child, depth + 1, key + "." + i, colorIdx, key));
+						rec.children = placed;
+						const firstCenter = placed[0].y + placed[0].h / 2;
+						const lastCenter = placed[placed.length - 1].y + placed[placed.length - 1].h / 2;
+						rec.y = (firstCenter + lastCenter) / 2 - sz.h / 2;
+					}
+					records.push(rec);
+					return rec;
+				};
+				const top = kids.map((child, i) => place(child, 1, "r." + (baseIndex + i), (baseIndex + i) % ISLAND_MIND_COLORS.length, "r"));
+				if (!top.length) return null;
+				const firstC = top[0].y + top[0].h / 2;
+				const lastC = top[top.length - 1].y + top[top.length - 1].h / 2;
+				const sideCenter = top.length === 1 ? firstC : (firstC + lastC) / 2;
+				let minY = 0;
+				let maxY = 0;
+				const maxDepthSeen = 1;
+				for (const rec of records) {
+					minY = Math.min(minY, rec.y - sideCenter);
+					maxY = Math.max(maxY, rec.y + rec.h - sideCenter);
+				}
+				const maxDepth = records.reduce((m, rec) => Math.max(m, rec.depth), maxDepthSeen);
+				const colX = [];
+				let acc = H_GAP;
+				for (let d = 1; d <= maxDepth; d += 1) {
+					colX[d] = acc;
+					acc += (colWidths[d] || 0) + H_GAP;
+				}
+				return { side: side, records: records, sideCenter: sideCenter, minY: minY, maxY: maxY, colX: colX, colWidths: colWidths, maxDepth: maxDepth, width: acc, kids: top };
+			};
+			const right = buildSide(rightKids, 1, 0);
+			const left = buildSide(leftKids, -1, half);
+			let halfH = rootSize.h / 2;
+			if (right) halfH = Math.max(halfH, -right.minY, right.maxY);
+			if (left) halfH = Math.max(halfH, -left.minY, left.maxY);
+			const centerY = halfH + PAD;
+			const rootX = PAD + (left ? left.width : 0);
+			const rootY = centerY - rootSize.h / 2;
+			const width = PAD * 2 + (left ? left.width : 0) + rootSize.w + (right ? right.width : 0);
+			const height = centerY + halfH + PAD;
+			const nodes = [{ key: "r", text: tree.text, depth: 0, color: ISLAND_MIND_ROOT_COLOR, x: rootX, y: rootY, w: rootSize.w, h: rootSize.h }];
+			const edges = [];
+			const emitSide = (sideData) => {
+				if (!sideData) return;
+				const dir = sideData.side;
+				const placeRec = (rec, parentBox) => {
+					const colW = sideData.colWidths[rec.depth] || rec.w;
+					const x = dir === 1 ? rootX + rootSize.w + sideData.colX[rec.depth] + (colW - rec.w) / 2 : rootX - sideData.colX[rec.depth] - (colW - rec.w) / 2 - rec.w;
+					const y = centerY + (rec.y - sideData.sideCenter);
+					const box = { x: x, y: y, w: rec.w, h: rec.h };
+					const color = ISLAND_MIND_COLORS[rec.colorIdx % ISLAND_MIND_COLORS.length];
+					nodes.push({ key: rec.key, text: rec.node.text, depth: rec.depth, color: color, x: x, y: y, w: rec.w, h: rec.h });
+					const startX = dir === 1 ? parentBox.x + parentBox.w : parentBox.x;
+					const startY = parentBox.y + parentBox.h / 2;
+					const endX = dir === 1 ? x : x + rec.w;
+					const endY = y + rec.h / 2;
+					const dx = Math.abs(endX - startX);
+					const k = Math.max(14, Math.min(dx * 0.55, 48));
+					const c1 = dir === 1 ? startX + k : startX - k;
+					const c2 = dir === 1 ? endX - k : endX + k;
+					edges.push({
+						d: "M " + startX.toFixed(1) + " " + startY.toFixed(1) + " C " + c1.toFixed(1) + " " + startY.toFixed(1) + ", " + c2.toFixed(1) + " " + endY.toFixed(1) + ", " + endX.toFixed(1) + " " + endY.toFixed(1),
+						color: color,
+						width: rec.depth === 1 ? 2.6 : 1.6,
+						depth: rec.depth
+					});
+					for (const child of rec.children || []) placeRec(child, box);
+				};
+				const rootBox = { x: rootX, y: rootY, w: rootSize.w, h: rootSize.h };
+				for (const topRec of sideData.kids) placeRec(topRec, rootBox);
+			};
+			emitSide(right);
+			emitSide(left);
+			return { width: Math.ceil(width), height: Math.ceil(height), nodes: nodes, edges: edges };
+		}
+
+		function islandMindNodeClass(depth) {
+			if (depth === 0) return "li2-mw-node li2-mw-root";
+			if (depth === 1) return "li2-mw-node li2-mw-branch";
+			if (depth === 2) return "li2-mw-node li2-mw-leaf li2-mw-leaf-2";
+			return "li2-mw-node li2-mw-leaf li2-mw-leaf-3";
+		}
+
+		function islandMindSignature(tree) {
+			try {
+				return JSON.stringify(tree);
+			} catch (error) {
+				return String((tree && tree.text) || "");
+			}
 		}
 
 		function IslandMindTree(props) {
 			const tree = props && props.tree;
+			const [layout, setLayout] = useState(null);
+			const measureRef = useRef(null);
+			const sig = tree ? islandMindSignature(tree) : "";
+			useEffect(() => {
+				const box = measureRef.current;
+				if (!box || !tree) return;
+				const sizes = new Map();
+				const els = box.querySelectorAll("[data-mind-key]");
+				for (let i = 0; i < els.length; i += 1) {
+					const el = els[i];
+					const rect = el.getBoundingClientRect();
+					if (rect.width > 0 && rect.height > 0) {
+						sizes.set(el.getAttribute("data-mind-key"), { w: Math.ceil(rect.width) + 2, h: Math.ceil(rect.height) });
+					}
+				}
+				const next = islandMindLayout(tree, sizes);
+				setLayout({ sig: sig, width: next.width, height: next.height, nodes: next.nodes, edges: next.edges });
+			}, [sig]);
 			if (!tree) return null;
+			const ready = Boolean(layout && layout.sig === sig);
+			if (!ready) {
+				const measured = [];
+				const collect = (node, depth, key, color) => {
+					measured.push(
+						h(
+							"div",
+							{ key: key, className: islandMindNodeClass(depth), "data-mind-key": key, style: { "--mind-color": color } },
+							h("span", { className: "li2-mw-text" }, node.text)
+						)
+					);
+					const kids = Array.isArray(node.children) ? node.children : [];
+					for (let i = 0; i < kids.length; i += 1) {
+						const childColor = depth === 0 ? ISLAND_MIND_COLORS[i % ISLAND_MIND_COLORS.length] : color;
+						collect(kids[i], depth + 1, key + "." + i, childColor);
+					}
+				};
+				collect(tree, 0, "r", ISLAND_MIND_ROOT_COLOR);
+				return h(
+					"div",
+					{ className: "li2-mw-tree", "data-ready": "false" },
+					h("div", { className: "li2-mw-measure", ref: measureRef, "aria-hidden": "true" }, measured)
+				);
+			}
 			return h(
 				"div",
-				{ className: "li2-mind-tree" },
-				h("div", { className: "li2-mind-root-node" }, tree.text),
-				tree.children && tree.children.length
-					? h(
-							"ul",
-							{ className: "li2-mind-list" },
-							tree.children.map((child, index) => islandMindTree(child, "m" + index))
+				{ className: "li2-mw-tree", "data-ready": "true" },
+				h(
+					"div",
+					{ className: "li2-mw-scroll" },
+					h(
+						"div",
+						{ className: "li2-mw-canvas", style: { width: layout.width + "px", height: layout.height + "px" } },
+						h(
+							"svg",
+							{
+								className: "li2-mw-lines",
+								width: layout.width,
+								height: layout.height,
+								viewBox: "0 0 " + layout.width + " " + layout.height,
+								"aria-hidden": "true",
+								focusable: "false"
+							},
+							layout.edges.map((edge, index) =>
+								h("path", {
+									key: "e" + index,
+									d: edge.d,
+									fill: "none",
+									stroke: edge.color,
+									strokeWidth: edge.width,
+									strokeLinecap: "round",
+									strokeLinejoin: "round",
+									opacity: edge.depth === 1 ? "0.92" : "0.78"
+								})
+							)
+						),
+						layout.nodes.map((node) =>
+							h(
+								"div",
+								{
+									key: node.key,
+									className: islandMindNodeClass(node.depth),
+									"data-depth": node.depth,
+									style: {
+										left: node.x + "px",
+										top: node.y + "px",
+										width: node.w + "px",
+										height: node.h + "px",
+										"--mind-color": node.color
+									}
+								},
+								h("span", { className: "li2-mw-text" }, node.text)
+							)
 						)
-					: null
+					)
+				)
 			);
 		}
 
