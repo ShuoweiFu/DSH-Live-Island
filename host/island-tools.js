@@ -207,7 +207,9 @@ Add-Type -Namespace Win32 -Name Hit -MemberDefinition @'
 [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT lpPoint);
 [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hAfter, int x, int y, int cx, int cy, uint flags);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
 public struct POINT { public int X; public int Y; }
+public struct RECT { public int L; public int T; public int R; public int B; }
 '@
 $script:anchor = 'center'
 $script:hwnd = [IntPtr]::Zero
@@ -339,10 +341,15 @@ $hitTimer.Add_Tick({
     if ($script:hwnd -eq [IntPtr]::Zero) { return }
     $pt = New-Object Win32.Hit+POINT
     [void][Win32.Hit]::GetCursorPos([ref]$pt)
+    $wr = New-Object Win32.Hit+RECT
+    [void][Win32.Hit]::GetWindowRect($script:hwnd, [ref]$wr)
+    $winDip = [math]::Max(1, $window.Width)
+    $scale = ($wr.R - $wr.L) / $winDip
+    if ($scale -le 0) { $scale = 1 }
+    $lx = ($pt.X - $wr.L) / $scale
+    $ly = ($pt.Y - $wr.T) / $scale
     $r = $script:activeRect
-    $sx = $window.Left + $r.x
-    $sy = $window.Top + $r.y
-    $inside = ($pt.X -ge ($sx - 3)) -and ($pt.X -le ($sx + $r.w + 3)) -and ($pt.Y -ge ($sy - 3)) -and ($pt.Y -le ($sy + $r.h + 3))
+    $inside = ($lx -ge ($r.x - 3)) -and ($lx -le ($r.x + $r.w + 3)) -and ($ly -ge ($r.y - 3)) -and ($ly -le ($r.y + $r.h + 3))
     $was = $script:interactive
     Set-HitState([bool]$inside)
     if ($was -ne $inside) {
