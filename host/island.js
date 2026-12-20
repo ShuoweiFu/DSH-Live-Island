@@ -1290,6 +1290,7 @@ export function mountIsland(ctx, options = {}) {
         }
       },
       canvas: (op, body) => handleCanvasOp(op, body),
+      waitForChange: (since, timeoutMs) => waitForRev(since, timeoutMs),
     };
   }
   const perfSampler = createPerfSampler();

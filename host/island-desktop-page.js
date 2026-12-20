@@ -67,6 +67,24 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
   /* Transparent scrollbar gutter would clip rounded glass; keep the native one thin. */
   body .lg-island-root .lg-island-panel::-webkit-scrollbar { width: 6px; }
   body .lg-island-root .lg-island-panel::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 3px; }
+  /* 桌面 WebView2 透明窗性能: 透明窗口后面没有可模糊的页面内容, backdrop-filter 只会白付合成代价;
+     同时停掉逐帧重绘 box-shadow 的呼吸动画, 只保留 transform / opacity 类合成动画。 */
+  body .lg-island-root .lg-island-pill,
+  body .lg-island-root .lg-island-expanded-skin,
+  body .lg-island-root .lg-island-panel,
+  body .lg-island-root .lg-island-drawer-inner {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  body .lg-island-root .lg-island-live,
+  body .lg-island-root .lg-island-dot,
+  body .lg-island-root .lg-island-pill[data-status="thinking"] .lg-island-signal i,
+  body .lg-island-root .lg-island-pill[data-status="tool_running"] .lg-island-signal i {
+    animation: none !important;
+  }
+  body .lg-island-root .lg-island-chevron {
+    font-family: "Segoe UI Symbol", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  }
 </style>
 </head>
 <body>
@@ -565,35 +583,47 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
     /* ------------------------ size reporting to the host ---------------------- */
     var PAGE_PAD_X = 80;
     var PAGE_PAD_BOTTOM = 48;
+    var PAGE_ROOT_TOP = 10;
+    var PAGE_PILL_OFFSET = 4;
+    var PAGE_BAR_HEIGHT = 46;
+    var PAGE_EXPANDED_W = 640;
+    var PAGE_EXPANDED_SCROLL_W = 6;
     var lastSizeKey = "";
 
     function measure() {
       var root = document.querySelector(".lg-island-root");
       if (!root) return null;
       var expanded = root.getAttribute("data-expanded") === "true";
-      var boxes = [];
-      var add = function (el) {
-        if (!el) return;
-        var r = el.getBoundingClientRect();
-        if (r.width > 1 && r.height > 1) boxes.push(r);
-      };
       if (expanded) {
-        add(root.querySelector(".lg-island-expanded-skin"));
-        add(root.querySelector(".lg-island-drawer .lg-island-panel"));
-      } else {
-        add(root.querySelector(".lg-island-pill.lg-island-compact"));
+        // 用 offsetHeight 而不是 getBoundingClientRect: offsetHeight 不受展开弹簧 transform 影响,
+        // 因此一打开就报告最终尺寸, 窗口只 resize 一次, 不会随动画每 200ms 抖动。
+        var panel = root.querySelector(".lg-island-drawer .lg-island-panel");
+        var panelH = panel ? panel.offsetHeight : 0;
+        if (!panelH) return null;
+        var contentW = PAGE_EXPANDED_W;
+        return {
+          w: Math.max(200, contentW + PAGE_PAD_X),
+          h: Math.max(70, PAGE_ROOT_TOP + PAGE_BAR_HEIGHT + panelH + PAGE_PAD_BOTTOM)
+        };
       }
-      if (!boxes.length) add(root);
-      if (!boxes.length) return null;
-      var left = Infinity, right = -Infinity, bottom = -Infinity;
-      for (var i = 0; i < boxes.length; i++) {
-        left = Math.min(left, boxes[i].left);
-        right = Math.max(right, boxes[i].right);
-        bottom = Math.max(bottom, boxes[i].bottom);
-      }
-      var w = Math.max(200, Math.ceil(right - left) + PAGE_PAD_X);
-      var h = Math.max(70, Math.ceil(bottom) + PAGE_PAD_BOTTOM);
-      return { w: w, h: h };
+      var pill = root.querySelector(".lg-island-pill.lg-island-compact");
+      if (!pill) return null;
+      var rect = pill.getBoundingClientRect();
+      if (rect.width < 2) return null;
+      return {
+        w: Math.max(200, Math.ceil(rect.width) + PAGE_PAD_X),
+        h: Math.max(70, PAGE_ROOT_TOP + PAGE_PILL_OFFSET + pill.offsetHeight + PAGE_PAD_BOTTOM)
+      };
+    }
+
+    function postToHost(message) {
+      try {
+        if (window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === "function") {
+          window.chrome.webview.postMessage(message);
+          return true;
+        }
+      } catch (error) {}
+      return false;
     }
 
     function report() {
@@ -602,14 +632,17 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
       var key = size.w + "x" + size.h;
       if (key === lastSizeKey) return;
       lastSizeKey = key;
-      fetch("/size", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(size)
-      }).catch(function () {});
+      // 首选 WebView2 的 web message(事件驱动, 宿主零轮询); 普通浏览器调试时退回 /size。
+      if (!postToHost({ type: "island-size", w: size.w, h: size.h })) {
+        fetch("/size", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(size)
+        }).catch(function () {});
+      }
     }
 
-    setInterval(report, 200);
+    setInterval(report, 250);
 
     /* Class components are never mounted by this page, but the bundle defines
        guard/boundary classes that extend React.Component at module load. */
@@ -694,6 +727,26 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
     pushing = false;
   }
 
+  function postToHost(message) {
+    try {
+      if (window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === "function") {
+        window.chrome.webview.postMessage(message);
+        return true;
+      }
+    } catch (error) {}
+    return false;
+  }
+
+  function postAnchor(settings, env) {
+    var layout = settings && settings.islandLayout && typeof settings.islandLayout === "object" ? settings.islandLayout : null;
+    var pos = layout && (layout.position === "left" || layout.position === "right" || layout.position === "center")
+      ? layout.position
+      : env && env.layout && (env.layout.position === "left" || env.layout.position === "right" || env.layout.position === "center")
+        ? env.layout.position
+        : "center";
+    postToHost({ type: "island-anchor", position: pos });
+  }
+
   function startEnvelopeWatch() {
     setInterval(function () {
       fetch("/state", { cache: "no-store" })
@@ -707,7 +760,7 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
           }
         })
         .catch(function () {});
-    }, 1200);
+    }, 1500);
   }
 
   function loadScript(src) {
@@ -799,6 +852,7 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
     if (!full.islandLayout && envelope.layout) full.islandLayout = envelope.layout;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(full)); } catch (error) {}
     applyThemeMarker(resolveTheme(full, envelope.theme));
+    postAnchor(full, envelope);
 
     var rawSetItem = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {

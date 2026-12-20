@@ -195,7 +195,6 @@ function Write-Log([string]$msg) {
   } catch { }
 }
 $baseUrl = $env:DSH_ISLAND_URL.TrimEnd('/')
-$url = $baseUrl + '/state'
 $lib = $env:DSH_ISLAND_WV
 if ($lib) {
   $env:PATH = $lib + ';' + $env:PATH
@@ -233,7 +232,9 @@ $wv.VerticalAlignment = 'Stretch'
 try { $wv.DefaultBackgroundColor = [System.Drawing.Color]::Transparent } catch { Write-Log ('bg: ' + $_.Exception.Message) }
 try {
   $cp = New-Object Microsoft.Web.WebView2.Wpf.CoreWebView2CreationProperties
-  $cp.UserDataFolder = (Join-Path $env:LOCALAPPDATA 'DSH-Island-WebView2')
+  $udf = $env:DSH_ISLAND_WV_UD
+  if (-not $udf) { $udf = Join-Path $env:LOCALAPPDATA 'DSH-Island-WebView2' }
+  $cp.UserDataFolder = $udf
   $wv.CreationProperties = $cp
 } catch { Write-Log ('creation props: ' + $_.Exception.Message) }
 [void]$grid.Children.Add($wv)
@@ -269,6 +270,33 @@ $wv.Add_CoreWebView2InitializationCompleted({
     $cfg.IsWebMessageEnabled = $true
     $cfg.IsBuiltInErrorPageEnabled = $false
     try { $cfg.AreBrowserAcceleratorKeysEnabled = $false } catch { }
+    # 事件驱动的尺寸/锚点通道: 页面测量完成后直接 postMessage, 外壳不再轮询 /state,
+    # 避免每 250ms 在 UI 线程上做同步 HTTP + JSON 解析造成卡顿, 也避免展开动画期间反复 resize 窗口.
+    $wv.CoreWebView2.add_WebMessageReceived({
+      param($s2, $m)
+      try {
+        $msg = $m.WebMessageAsJson | ConvertFrom-Json
+        if ($msg.type -eq 'island-size') {
+          $nw = [double]$msg.w
+          $nh = [double]$msg.h
+          if ($nw -gt 40 -and $nh -gt 20) {
+            $changed = $false
+            if ([math]::Abs($nw - $window.Width) -gt 0.5) { $window.Width = $nw; $changed = $true }
+            if ([math]::Abs($nh - $window.Height) -gt 0.5) { $window.Height = $nh; $changed = $true }
+            if ($changed) {
+              $window.UpdateLayout()
+              Position-Window
+            }
+          }
+        } elseif ($msg.type -eq 'island-anchor') {
+          $pos = [string]$msg.position
+          if (($pos -eq 'left' -or $pos -eq 'right' -or $pos -eq 'center') -and $pos -ne $script:anchor) {
+            $script:anchor = $pos
+            Position-Window
+          }
+        }
+      } catch { }
+    })
     $wv.CoreWebView2.Navigate($baseUrl + '/island.html')
   } catch { Write-Log ('init handler: ' + $_.Exception.Message) }
 })
@@ -278,49 +306,11 @@ $wv.Add_NavigationCompleted({
   try { Write-Log ('nav completed ok=' + $evt.IsSuccess + ' webError=' + $evt.WebErrorStatus) } catch { }
 })
 
-function Update-Island {
-  try {
-    $req = [System.Net.HttpWebRequest]::Create($url)
-    $req.Timeout = 800
-    $req.ReadWriteTimeout = 800
-    $req.Proxy = $null
-    $resp = $req.GetResponse()
-    $sr = New-Object System.IO.StreamReader($resp.GetResponseStream(), [System.Text.Encoding]::UTF8)
-    $text = $sr.ReadToEnd()
-    $resp.Close()
-    $state = $text | ConvertFrom-Json
-    $changed = $false
-    $cfg = $state.settings
-    if ($cfg -and $cfg.layout) {
-      $pos = [string]$cfg.layout.position
-      if (($pos -eq 'left' -or $pos -eq 'right' -or $pos -eq 'center') -and $pos -ne $script:anchor) {
-        $script:anchor = $pos
-        $changed = $true
-      }
-    }
-    $ui = $state.uiSize
-    if ($ui -and $ui.w -gt 40 -and $ui.h -gt 20) {
-      $nw = [double]$ui.w
-      $nh = [double]$ui.h
-      if ([math]::Abs($nw - $window.Width) -gt 0.5) { $window.Width = $nw; $changed = $true }
-      if ([math]::Abs($nh - $window.Height) -gt 0.5) { $window.Height = $nh; $changed = $true }
-    }
-    if ($changed) {
-      $window.UpdateLayout()
-      Position-Window
-    }
-  } catch { }
-}
-
 $window.Add_ContentRendered({
   Position-Window
   try { $wv.EnsureCoreWebView2Async($null) | Out-Null } catch { Write-Log ('ensure: ' + $_.Exception.Message) }
 })
 
-$timer = New-Object System.Windows.Threading.DispatcherTimer
-$timer.Interval = [TimeSpan]::FromMilliseconds(250)
-$timer.Add_Tick({ Update-Island })
-$timer.Start()
 Write-Log ('start lib=' + $lib + ' url=' + $baseUrl)
 [void]$window.ShowDialog()
 `;
@@ -493,6 +483,18 @@ function desktopRequestHandler(getSnapshot, options = {}) {
               options.onPerfDemand();
             } catch {
               /* ignore */
+            }
+          }
+          // 与真实 DSH 路由一致的 wait=1 长轮询: 状态没变就挂起最多 8 秒,
+          // 页面不再每 ~700ms 无意义重渲染整棵灵动岛。
+          if (parsed.searchParams.get('wait') === '1' && typeof options.waitForChange === 'function') {
+            const since = Number(parsed.searchParams.get('since'));
+            if (Number.isFinite(since)) {
+              try {
+                await options.waitForChange(since, 8000);
+              } catch {
+                /* ignore aborted wait */
+              }
             }
           }
           let snapshot = null;
