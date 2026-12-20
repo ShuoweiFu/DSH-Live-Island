@@ -9,6 +9,8 @@ import {
   DEFAULT_ISLAND_CONFIG,
   applySessionEvent,
   assistantMessageText,
+  claudeActivityMindmap,
+  claudeSidecarPath,
   createSessionRecord,
   extractMindmapBlock,
   createUsageStore,
@@ -521,4 +523,25 @@ test('mountIsland registers /mind /see /use host commands and desktop tools', as
 
   assert.equal(tools.get('desktop_screenshot').output.render({}, 'ok').length, 1);
   assert.equal(tools.get('desktop_input').parameters.required[0], 'action');
+});
+
+test('dsh-claude sidecar activities yield the latest mindmap block', () => {
+  const fence = '```';
+  const map = (title, ...lines) => [fence + 'mindmap', '# ' + title, ...lines, fence].join('\n');
+  const data = {
+    activities: [
+      { kind: 'text', phase: 'completed', text: '没有导图的一段回复' },
+      { kind: 'thinking', text: map('思考不算', '- x') },
+      { kind: 'text', phase: 'updated', text: '先看旧图\n' + map('旧图', '- a') },
+      { kind: 'text', phase: 'completed', text: '新图如下\n' + map('壁纸预览与全网页液态玻璃改造', '- 壁纸预览图', '  - 本机 WE 预览图') + '\n继续干活' },
+    ],
+  };
+  const raw = claudeActivityMindmap(data);
+  assert.ok(raw);
+  assert.match(raw, /^# 壁纸预览与全网页液态玻璃改造/);
+  assert.match(raw, /- 本机 WE 预览图$/m);
+  assert.equal(claudeActivityMindmap({ activities: [{ kind: 'text', text: '没有代码块' }] }), null);
+  assert.equal(claudeActivityMindmap(null), null);
+  const file = claudeSidecarPath('9ee0d5e1-9dc4-484d-ade7-ce58dc40fd60', '/tmp');
+  assert.match(file, /c2Vzc2lvbi05ZWUwZDVlMS05ZGM0LTQ4NGQtYWRlNy1jZTU4ZGM0MGZkNjA\.json$/);
 });

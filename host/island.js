@@ -13,7 +13,7 @@
  */
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { cpus, freemem, loadavg, platform, release, totalmem, uptime } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { homedir } from 'node:os';
@@ -587,6 +587,35 @@ export function assistantMessageText(data) {
   }
   return text;
 }
+const CLAUDE_SIDECAR_DIR = join(homedir(), '.dsh', 'plugins', 'dsh-claude', 'sessions');
+
+/** Sidecar JSON path used by the dsh-claude plugin for one DSH session id. */
+export function claudeSidecarPath(sessionId, dir = process.env.DSH_CLAUDE_SIDECAR_DIR || CLAUDE_SIDECAR_DIR) {
+  try {
+    const encoded = Buffer.from('session-' + String(sessionId)).toString('base64').split('+').join('-').split('/').join('_').replace(/=+$/, '');
+    return join(dir, encoded + '.json');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Latest mindmap block written by the dsh-claude plugin's streamed activities.
+ * Claude Code conversations keep their live assistant text in this sidecar
+ * (native assistant/message only lands when the whole turn ends), so /mind
+ * needs to read it for the island to open as soon as the map is drawn.
+ */
+export function claudeActivityMindmap(data) {
+  const activities = data && Array.isArray(data.activities) ? data.activities : [];
+  for (let i = activities.length - 1; i >= 0; i -= 1) {
+    const activity = activities[i];
+    if (!activity || activity.kind !== 'text' || typeof activity.text !== 'string') continue;
+    const raw = extractMindmapBlock(activity.text);
+    if (raw) return raw;
+  }
+  return null;
+}
+
 /** Lower status changes from the independent Agent runtime. */
 export function applyAgentStatus(record, status, now = Date.now()) {
   if (status === 'running') {
@@ -1760,6 +1789,43 @@ export function mountIsland(ctx, options = {}) {
   registerIslandSlashCommands();
   registerIslandTools();
 
+  // dsh-claude 桥接的 Claude Code 会话: 助手文本先写在侧车 ~/.dsh/plugins/dsh-claude/sessions/*.json
+  // (原生 assistant/message 要等整轮结束才落盘), 这里低频轮询侧车文件, 一出现 mindmap 代码块
+  // 就立刻写入 record.mindmap 并 bump(), 让 /mind 的思维导图即时显示。
+  let claudeSidecarSeen = new Map();
+  let claudeWatchTimer = null;
+  function scanClaudeSidecars() {
+    if (disposed) return;
+    let changed = false;
+    for (const record of records.values()) {
+      if (record.isSubagent) continue;
+      const file = claudeSidecarPath(record.sessionId);
+      if (!file) continue;
+      let stat;
+      try {
+        stat = statSync(file);
+      } catch {
+        continue;
+      }
+      const seen = claudeSidecarSeen.get(record.sessionId);
+      if (seen && seen.mtimeMs === stat.mtimeMs && seen.size === stat.size) continue;
+      let raw = null;
+      try {
+        raw = claudeActivityMindmap(JSON.parse(readFileSync(file, 'utf8')));
+      } catch {
+        raw = null;
+      }
+      claudeSidecarSeen.set(record.sessionId, { mtimeMs: stat.mtimeMs, size: stat.size });
+      if (raw && (!record.mindmap || record.mindmap.raw !== raw)) {
+        record.mindmap = { raw, at: Date.now() };
+        changed = true;
+      }
+    }
+    if (changed) bump();
+  }
+  claudeWatchTimer = setInterval(scanClaudeSidecars, 1200);
+  claudeWatchTimer.unref?.();
+
   let heartbeatTimer = null;
   let questionTimer = null;
   let weatherTimer = null;
@@ -2467,6 +2533,9 @@ export function mountIsland(ctx, options = {}) {
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     if (questionTimer) clearInterval(questionTimer);
     if (weatherTimer) clearInterval(weatherTimer);
+    if (claudeWatchTimer) clearInterval(claudeWatchTimer);
+    claudeWatchTimer = null;
+    claudeSidecarSeen = new Map();
     heartbeatTimer = null;
     questionTimer = null;
     weatherTimer = null;

@@ -5,6 +5,7 @@
 ## 宿主（host/）
 
 - **`host/island.js`**：`mountIsland(ctx)` 挂载整个岛控制面。
+  - **Claude Code 会话（dsh-claude 桥接）的 `/mind` 导图**：Claude 会话的流式助手文本先写在 `~/.dsh/plugins/dsh-claude/sessions/<base64url(session-<id>)>.json` 的 `activities` 里（`kind:'text'`），原生 `assistant/message` 要整轮结束才落盘；宿主每 1.2s 按 mtime/size 低频轮询已知会话的侧车文件，`claudeActivityMindmap()` 取最后一条含 ```mindmap 块的文本 → `record.mindmap = {raw, at}` → `bump()`，灵动岛即时自动展开/显示导图（可用 `DSH_CLAUDE_SIDECAR_DIR` 覆盖目录）。
   - 监听 `session/created / session/disposed / session/event / agent/status / agent/error / subagent/start / subagent/end`，把事件折叠为会话记录（状态、轮次、工具、上下文压力、用量、审批/提问、最近助手消息里的 ` ```mindmap ` 块等），通过 `cachedState()` 输出状态快照。
   - 注册 `/liquid-glass/island/*` HTTP 路由（state/health/capabilities/config/jump/jump-ack/tools/*）。
   - 持久化：`~/.dsh/dsh-island-config.json`（配置）、`~/.dsh/dsh-island-usage.json`（令牌用量）、`~/.dsh/dsh-island-desktop.json`（桌面岛开关/设置信封）。
