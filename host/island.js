@@ -1576,16 +1576,43 @@ export function mountIsland(ctx, options = {}) {
   attach('subagent/end', onSubagentEnd);
 
   // ---- 斜杠命令(宿主侧): /mind /see /use ----
-  // DSH 的宿主命令直接针对 agent 执行, 不产生模型消息; 处理器用 agent.followup
-  // 投递一条带指令的用户消息, 让 AI 按约定行动(与内置 /goal 命令同一路径)。
-  function islandFollowup(agent, text) {
-    if (!agent || typeof agent.followup !== 'function') throw new Error('agent followup unavailable');
-    agent.followup({
+  // DSH 的宿主命令直接针对 agent 执行, 不产生模型消息。指令文本通过 agent.inject()
+  // 以「上下文注入」(source.kind != 'user' + form:'notice') 投递给模型: 聊天界面把它折叠成
+  // 一行注记, 不会把整段提示词当成用户气泡显示; 用户自己输入的内容再由 agent.followup()
+  // 作为普通用户消息显示。
+  function islandUserMessage(text) {
+    return {
       id: randomUUID(),
       role: 'user',
       content: [{ type: 'text', text }],
       source: { kind: 'user' },
-    });
+    };
+  }
+
+  function islandContextMessage(text, summary) {
+    return {
+      id: randomUUID(),
+      role: 'user',
+      content: [{ type: 'text', text }],
+      source: { kind: 'live-island', form: 'notice', summary },
+    };
+  }
+
+  function islandFollowup(agent, text) {
+    if (!agent || typeof agent.followup !== 'function') throw new Error('agent followup unavailable');
+    agent.followup(islandUserMessage(text));
+  }
+
+  /**
+   * 投递一条「折叠指令上下文」+ 一条普通用户消息。inject 进入 next-step 队列(不唤醒),
+   * followup 进入 next-turn(唤醒驱动); 同一轮第一步会把 next-step 与 next-turn[0] 一起
+   * 交给模型, 所以模型看到顺序是 [指令上下文, 用户请求], 而界面只显示一条干净的用户气泡。
+   * 若 agent 没有 inject 方法则退回旧行为: 把指令拼进用户消息。
+   */
+  function islandSendWithContext(agent, instruction, userText, summary) {
+    const hasInject = Boolean(agent && typeof agent.inject === 'function');
+    if (hasInject) agent.inject(islandContextMessage(instruction, summary));
+    islandFollowup(agent, hasInject ? userText : instruction + '\n\n' + userText);
   }
 
   const ISLAND_MIND_PROMPT = [
@@ -1600,9 +1627,17 @@ export function mountIsland(ctx, options = {}) {
     '  - 要点 C',
     '```',
     '规则：第一行是以 # 开头的唯一根主题；之后每行是一个以 - 开头的节点，每多 2 个空格表示深一级；不要输出其它符号或表格。',
-    '画完思维导图代码块后，再正常地继续完成用户的请求。思维导图使用与用户相同的语言，简明扼要（不超过 24 个节点）。',
-    '',
-    '用户的需求：',
+    '画完思维导图代码块后，再正常地继续完成用户接下来的请求。思维导图使用与用户相同的语言，简明扼要（不超过 24 个节点）。',
+  ].join('\n');
+
+  const ISLAND_SEE_PROMPT = [
+    '【桌面查看指令】请使用 desktop_screenshot 工具截取并查看我的当前桌面（工具会返回截图文件路径）；',
+    '如果用户的消息里提出了问题，请基于截图内容回答；如果没有问题，请简述你在桌面上看到了什么。',
+  ].join('\n');
+
+  const ISLAND_USE_PROMPT = [
+    '【桌面操控指令】请使用 desktop_screenshot 与 desktop_input 工具（可以截屏、移动/点击鼠标、滚动、输入文字和按键）在用户电脑桌面上完成用户接下来的任务。',
+    '要求：每次操作后先用 desktop_screenshot 查看屏幕确认结果；不要操作与任务无关的窗口；完成后总结你做了什么。',
   ].join('\n');
 
   function keepDisposer(result) {
@@ -1628,7 +1663,7 @@ export function mountIsland(ctx, options = {}) {
         const raw = String((invocation && invocation.rawInput) || '').trim();
         if (!raw) return { kind: 'error', text: '用法: /mind <你的请求>' };
         try {
-          islandFollowup(invocation.agent, ISLAND_MIND_PROMPT + raw);
+          islandSendWithContext(invocation.agent, ISLAND_MIND_PROMPT, raw, '思维导图指令');
           return { kind: 'success', text: '已发送：AI 会先画出思维导图，再完成你的请求。' };
         } catch (error) {
           return { kind: 'error', text: '发送失败: ' + String((error && error.message) || error) };
@@ -1641,11 +1676,8 @@ export function mountIsland(ctx, options = {}) {
       input: { hint: '[<问题>]' },
       handler: async (invocation) => {
         const ask = String((invocation && invocation.rawInput) || '').trim();
-        const text = ask
-          ? '请使用 desktop_screenshot 工具截取我的当前桌面，查看截图后回答：' + ask
-          : '请使用 desktop_screenshot 工具截取并查看我的当前桌面，然后告诉我你看到了什么。';
         try {
-          islandFollowup(invocation.agent, text);
+          islandSendWithContext(invocation.agent, ISLAND_SEE_PROMPT, ask || '看看我的桌面', '桌面截图指令');
           return { kind: 'success', text: '已请求 AI 查看桌面。' };
         } catch (error) {
           return { kind: 'error', text: '发送失败: ' + String((error && error.message) || error) };
@@ -1659,9 +1691,8 @@ export function mountIsland(ctx, options = {}) {
       handler: async (invocation) => {
         const task = String((invocation && invocation.rawInput) || '').trim();
         if (!task) return { kind: 'error', text: '用法: /use <你想让 AI 在桌面上完成的任务>' };
-        const text = '请使用 desktop_screenshot 与 desktop_input 工具（可以截屏、移动/点击鼠标、滚动、输入文字和按键）在我的电脑桌面上完成以下任务：\n' + task + '\n要求：每次操作后先用 desktop_screenshot 查看屏幕确认结果；不要操作与任务无关的窗口；完成后总结你做了什么。';
         try {
-          islandFollowup(invocation.agent, text);
+          islandSendWithContext(invocation.agent, ISLAND_USE_PROMPT, task, '桌面操控指令');
           return { kind: 'success', text: '已请求 AI 操控桌面。' };
         } catch (error) {
           return { kind: 'error', text: '发送失败: ' + String((error && error.message) || error) };

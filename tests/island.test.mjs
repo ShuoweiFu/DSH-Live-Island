@@ -480,23 +480,44 @@ test('mountIsland registers /mind /see /use host commands and desktop tools', as
   assert.equal(commands.get('mind').input.hint, '<你的请求>');
 
   const sent = [];
-  const agent = { followup(message) { sent.push(message); } };
+  const injected = [];
+  const agent = {
+    followup(message) { sent.push(message); },
+    inject(message) { injected.push(message); },
+  };
   const mindResult = await commands.get('mind').handler({ agent, rawInput: ' 帮我重构模块', attachments: [], signal: new AbortController().signal });
   assert.equal(mindResult.kind, 'success');
+  // 指令走注入上下文(折叠成一行, 不显示为用户气泡); 用户消息只含用户自己的输入
+  assert.equal(injected.length, 1);
+  assert.equal(injected[0].role, 'user');
+  assert.notEqual(injected[0].source.kind, 'user');
+  assert.equal(injected[0].source.form, 'notice');
+  assert.ok(injected[0].source.summary);
+  assert.match(injected[0].content[0].text, /mindmap/);
   assert.equal(sent.length, 1);
   assert.equal(sent[0].role, 'user');
   assert.equal(sent[0].source.kind, 'user');
-  assert.match(sent[0].content[0].text, /mindmap/);
-  assert.match(sent[0].content[0].text, /帮我重构模块$/);
+  assert.equal(sent[0].content[0].text, '帮我重构模块');
   const empty = await commands.get('mind').handler({ agent, rawInput: '   ', attachments: [], signal: new AbortController().signal });
   assert.equal(empty.kind, 'error');
 
   const seeResult = await commands.get('see').handler({ agent, rawInput: '这是什么页面', attachments: [], signal: new AbortController().signal });
   assert.equal(seeResult.kind, 'success');
-  assert.match(sent[1].content[0].text, /desktop_screenshot/);
+  assert.equal(injected.length, 2);
+  assert.match(injected[1].content[0].text, /desktop_screenshot/);
+  assert.equal(sent[1].content[0].text, '这是什么页面');
   const useResult = await commands.get('use').handler({ agent, rawInput: '打开记事本', attachments: [], signal: new AbortController().signal });
   assert.equal(useResult.kind, 'success');
-  assert.match(sent[2].content[0].text, /desktop_input/);
+  assert.equal(injected.length, 3);
+  assert.match(injected[2].content[0].text, /desktop_input/);
+  assert.equal(sent[2].content[0].text, '打开记事本');
+  // agent 没有 inject 时退回旧行为: 指令拼进用户消息
+  const legacy = [];
+  const legacyAgent = { followup(message) { legacy.push(message); } };
+  await commands.get('mind').handler({ agent: legacyAgent, rawInput: '补全测试', attachments: [], signal: new AbortController().signal });
+  assert.equal(legacy.length, 1);
+  assert.match(legacy[0].content[0].text, /mindmap/);
+  assert.match(legacy[0].content[0].text, /补全测试$/);
 
   assert.equal(tools.get('desktop_screenshot').output.render({}, 'ok').length, 1);
   assert.equal(tools.get('desktop_input').parameters.required[0], 'action');

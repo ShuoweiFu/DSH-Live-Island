@@ -8,7 +8,7 @@
   - 监听 `session/created / session/disposed / session/event / agent/status / agent/error / subagent/start / subagent/end`，把事件折叠为会话记录（状态、轮次、工具、上下文压力、用量、审批/提问、最近助手消息里的 ` ```mindmap ` 块等），通过 `cachedState()` 输出状态快照。
   - 注册 `/liquid-glass/island/*` HTTP 路由（state/health/capabilities/config/jump/jump-ack/tools/*）。
   - 持久化：`~/.dsh/dsh-island-config.json`（配置）、`~/.dsh/dsh-island-usage.json`（令牌用量）、`~/.dsh/dsh-island-desktop.json`（桌面岛开关/设置信封）。
-  - 注册宿主斜杠命令（`ctx.get('commands')`）：`mind` / `see` / `use`，处理器用 `agent.followup({ id, role:'user', content:[{type:'text',text}], source:{kind:'user'} })` 投递用户消息。
+  - 注册宿主斜杠命令（`ctx.get('commands')`）：`mind` / `see` / `use`。指令文本用 `agent.inject({ role:'user', content:[{type:'text', text:指令}], source:{ kind:'live-island', form:'notice', summary:'…指令' } })` 投递——聊天界面把它折叠成一行「上下文注入 · live-island · …指令」，不再把整段提示词显示成用户气泡；用户自己输入的请求/问题/任务再用 `agent.followup({ source:{kind:'user'} })` 作为普通用户消息显示。两者在同一轮第一步一起交给模型（顺序：指令上下文 → 用户消息）；若 agent 无 `inject` 则退回把指令拼进用户消息。
   - 注册模型工具（`ctx.get('tools')`）：`desktop_screenshot`（截图并返回路径文本）与 `desktop_input`（鼠标/键盘控制，物理像素坐标）。
   - 桌面岛钩子：`desktopSnapshot()` 把 `desktopIsland` 置 false（否则桌面页里同一个 `IslandOverlay` 会隐藏自己）并附带设置信封；`onPerfDemand` / `onDisable` / `onSettings` / `canvas`。
 - **`host/island-perf.js`**：PowerShell 5.1 采样进程，加载 LibreHardwareMonitorLib（复制到 `~/.dsh/island-lhm-lib` 并去 `Zone.Identifier`）。输出 CPU Package / Core Max / Core Average、每核负载/温度/电压（`cm: [{n,l,t,v}]`，P-Core 线程合并、E-Core 独立）、GPU 3D 与显存、磁盘温度、磁盘/网络速率、SMTC 正在播放媒体与 `Win32_*` 静态硬件信息。`createPerfSampler()` 按需启动（`perf=1` 时），空闲 20s 自动停止。
