@@ -43,16 +43,33 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
     --dsw-alias-bg-overlay: rgba(28, 32, 42, 0.9);
     --dsw-alias-bg-base: #0b0d12;
   }
-  /* The standalone page has no DSH shell: pin the island to the window centre
-     and give it the real app's expanded width instead of viewport units. */
+  /* The standalone page has no DSH shell: pin the island 40px from the window
+     edge (so a stable wider window keeps left/right anchors aligned) and give
+     it the real app's expanded width instead of viewport units. */
   body .lg-island-root {
     position: fixed !important;
     top: 10px !important;
-    left: 50% !important;
+    left: 40px !important;
     right: auto !important;
-    transform: translateX(-50%) !important;
+    transform: none !important;
     -webkit-user-select: none;
     user-select: none;
+  }
+  body .lg-island-root[data-position="center"] {
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+  }
+  body .lg-island-root[data-position="right"] {
+    left: auto !important;
+    right: 40px !important;
+  }
+  body .lg-island-root[data-position="left"] > .lg-island-pill.lg-island-compact {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+  body .lg-island-root[data-position="right"] > .lg-island-pill.lg-island-compact {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
   }
   body .lg-island-root:not([data-offline="true"]) {
     --island-expanded-w: 640px !important;
@@ -84,6 +101,11 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
   }
   body .lg-island-root .lg-island-chevron {
     font-family: "Segoe UI Symbol", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  }
+  /* 思考脉冲在透明 WebView2 里会持续合成闪烁, 桌面端停掉它, 静态显示即可。 */
+  body .lg-island-root .li2-thinking-box,
+  body .lg-island-root .li2-thinking-box * {
+    animation: none !important;
   }
 </style>
 </head>
@@ -587,7 +609,7 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
     var PAGE_PILL_OFFSET = 4;
     var PAGE_BAR_HEIGHT = 46;
     var PAGE_EXPANDED_W = 640;
-    var PAGE_EXPANDED_SCROLL_W = 6;
+    var compactStableW = 0;
     var lastSizeKey = "";
 
     function measure() {
@@ -595,14 +617,12 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
       if (!root) return null;
       var expanded = root.getAttribute("data-expanded") === "true";
       if (expanded) {
-        // 用 offsetHeight 而不是 getBoundingClientRect: offsetHeight 不受展开弹簧 transform 影响,
-        // 因此一打开就报告最终尺寸, 窗口只 resize 一次, 不会随动画每 200ms 抖动。
+        // offsetHeight 不受展开弹簧 transform 影响: 第一帧就报告最终高度, 窗口只 resize 一次。
         var panel = root.querySelector(".lg-island-drawer .lg-island-panel");
         var panelH = panel ? panel.offsetHeight : 0;
         if (!panelH) return null;
-        var contentW = PAGE_EXPANDED_W;
         return {
-          w: Math.max(200, contentW + PAGE_PAD_X),
+          w: PAGE_EXPANDED_W + PAGE_PAD_X,
           h: Math.max(70, PAGE_ROOT_TOP + PAGE_BAR_HEIGHT + panelH + PAGE_PAD_BOTTOM)
         };
       }
@@ -610,8 +630,14 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
       if (!pill) return null;
       var rect = pill.getBoundingClientRect();
       if (rect.width < 2) return null;
+      // 收起态窗口宽度只增不减(16px 量化, 上限=展开宽度): 多任务轮询切换标题 / CPU 数字变化 /
+      // 心跳刷新都不会再让窗口反复 resize, 避免 WebView2 重排造成的周期性卡顿。
+      var rawW = Math.max(200, Math.ceil(rect.width) + PAGE_PAD_X);
+      var quantized = Math.min(PAGE_EXPANDED_W + PAGE_PAD_X, Math.ceil(rawW / 16) * 16);
+      if (quantized > compactStableW) compactStableW = quantized;
+      if (!compactStableW) compactStableW = quantized;
       return {
-        w: Math.max(200, Math.ceil(rect.width) + PAGE_PAD_X),
+        w: compactStableW,
         h: Math.max(70, PAGE_ROOT_TOP + PAGE_PILL_OFFSET + pill.offsetHeight + PAGE_PAD_BOTTOM)
       };
     }
@@ -632,7 +658,6 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
       var key = size.w + "x" + size.h;
       if (key === lastSizeKey) return;
       lastSizeKey = key;
-      // 首选 WebView2 的 web message(事件驱动, 宿主零轮询); 普通浏览器调试时退回 /size。
       if (!postToHost({ type: "island-size", w: size.w, h: size.h })) {
         fetch("/size", {
           method: "POST",
