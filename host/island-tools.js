@@ -202,7 +202,17 @@ if ($lib) {
   try { [void][Reflection.Assembly]::LoadFrom((Join-Path $lib 'Microsoft.Web.WebView2.Core.dll')) } catch { Write-Log ('core load: ' + $_.Exception.Message) }
   try { [void][Reflection.Assembly]::LoadFrom((Join-Path $lib 'Microsoft.Web.WebView2.Wpf.dll')) } catch { Write-Log ('wpf load: ' + $_.Exception.Message) }
 }
+Add-Type -Namespace Win32 -Name Hit -MemberDefinition @'
+[DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+[DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+[DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT lpPoint);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hAfter, int x, int y, int cx, int cy, uint flags);
+public struct POINT { public int X; public int Y; }
+'@
 $script:anchor = 'center'
+$script:hwnd = [IntPtr]::Zero
+$script:interactive = $null
+$script:activeRect = @{ x = 140; y = 12; w = 440; h = 48 }
 $window = New-Object System.Windows.Window
 $window.Title = 'Dynamic Island'
 $window.WindowStyle = 'None'
@@ -221,8 +231,8 @@ $window.Topmost = $true
 $window.ShowInTaskbar = $false
 $window.ResizeMode = 'NoResize'
 $window.WindowStartupLocation = 'Manual'
-$window.Width = 560
-$window.Height = 130
+$window.Width = 720
+$window.Height = 724
 $window.Left = 200
 $window.Top = 0
 $grid = New-Object System.Windows.Controls.Grid
@@ -239,6 +249,18 @@ try {
 } catch { Write-Log ('creation props: ' + $_.Exception.Message) }
 [void]$grid.Children.Add($wv)
 $window.Content = $grid
+
+function Set-HitState([bool]$inside) {
+  try {
+    if ($script:hwnd -eq [IntPtr]::Zero) { return }
+    if ($script:interactive -eq $inside) { return }
+    $script:interactive = $inside
+    $ex = [Win32.Hit]::GetWindowLong($script:hwnd, -20)
+    if ($inside) { $new = $ex -band (-bnot 0x20) } else { $new = $ex -bor 0x20 }
+    [void][Win32.Hit]::SetWindowLong($script:hwnd, -20, $new)
+    [void][Win32.Hit]::SetWindowPos($script:hwnd, [IntPtr]::Zero, 0, 0, 0, 0, 0x37)
+  } catch { }
+}
 
 function Position-Window {
   $wa = [System.Windows.SystemParameters]::WorkArea
@@ -270,23 +292,17 @@ $wv.Add_CoreWebView2InitializationCompleted({
     $cfg.IsWebMessageEnabled = $true
     $cfg.IsBuiltInErrorPageEnabled = $false
     try { $cfg.AreBrowserAcceleratorKeysEnabled = $false } catch { }
-    # 事件驱动的尺寸/锚点通道: 页面测量完成后直接 postMessage, 外壳不再轮询 /state,
-    # 避免每 250ms 在 UI 线程上做同步 HTTP + JSON 解析造成卡顿, 也避免展开动画期间反复 resize 窗口.
+    # 事件驱动的区域/锚点通道: 窗口固定 720×724 永不 resize(WebView2 resize 会整页重排卡顿);
+    # 页面只上报灵动岛可见矩形, 外壳按光标是否在矩形内动态切换 WS_EX_TRANSPARENT,
+    # 矩形外的透明区域点击穿透到后面的桌面, 进入矩形时再恢复交互.
     $wv.CoreWebView2.add_WebMessageReceived({
       param($s2, $m)
       try {
         $msg = $m.WebMessageAsJson | ConvertFrom-Json
-        if ($msg.type -eq 'island-size') {
-          $nw = [double]$msg.w
-          $nh = [double]$msg.h
-          if ($nw -gt 40 -and $nh -gt 20) {
-            $changed = $false
-            if ([math]::Abs($nw - $window.Width) -gt 0.5) { $window.Width = $nw; $changed = $true }
-            if ([math]::Abs($nh - $window.Height) -gt 0.5) { $window.Height = $nh; $changed = $true }
-            if ($changed) {
-              $window.UpdateLayout()
-              Position-Window
-            }
+        if ($msg.type -eq 'island-region') {
+          $r = $msg.rect
+          if ($r -and [int]$r.w -ge 4 -and [int]$r.h -ge 4) {
+            $script:activeRect = @{ x = [int]$r.x; y = [int]$r.y; w = [int]$r.w; h = [int]$r.h }
           }
         } elseif ($msg.type -eq 'island-anchor') {
           $pos = [string]$msg.position
@@ -308,8 +324,36 @@ $wv.Add_NavigationCompleted({
 
 $window.Add_ContentRendered({
   Position-Window
+  try {
+    $script:hwnd = (New-Object System.Windows.Interop.WindowInteropHelper -ArgumentList $window).Handle
+    Set-HitState($false)
+  } catch { }
   try { $wv.EnsureCoreWebView2Async($null) | Out-Null } catch { Write-Log ('ensure: ' + $_.Exception.Message) }
 })
+
+# 光标命中开关: 光标进入灵动岛可见矩形才让窗口响应鼠标, 否则整窗点击穿透.
+$hitTimer = New-Object System.Windows.Threading.DispatcherTimer
+$hitTimer.Interval = [TimeSpan]::FromMilliseconds(35)
+$hitTimer.Add_Tick({
+  try {
+    if ($script:hwnd -eq [IntPtr]::Zero) { return }
+    $pt = New-Object Win32.Hit+POINT
+    [void][Win32.Hit]::GetCursorPos([ref]$pt)
+    $r = $script:activeRect
+    $sx = $window.Left + $r.x
+    $sy = $window.Top + $r.y
+    $inside = ($pt.X -ge ($sx - 3)) -and ($pt.X -le ($sx + $r.w + 3)) -and ($pt.Y -ge ($sy - 3)) -and ($pt.Y -le ($sy + $r.h + 3))
+    $was = $script:interactive
+    Set-HitState([bool]$inside)
+    if ($was -ne $inside) {
+      try {
+        if ($inside) { $wv.CoreWebView2.PostWebMessageAsJson('{"type":"island-pointer-in"}') }
+        else { $wv.CoreWebView2.PostWebMessageAsJson('{"type":"island-pointer-out"}') }
+      } catch { }
+    }
+  } catch { }
+})
+$hitTimer.Start()
 
 Write-Log ('start lib=' + $lib + ' url=' + $baseUrl)
 [void]$window.ShowDialog()

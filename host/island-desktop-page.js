@@ -102,6 +102,11 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
   body .lg-island-root .lg-island-chevron {
     font-family: "Segoe UI Symbol", "Segoe UI", "Microsoft YaHei UI", sans-serif;
   }
+  /* 首次展开预热: 启动后先把展开面板以几乎不可见的方式挂载/绘制一次, 缓存图层光栅与字体,
+     这样用户第一次悬停就能直接播放顺滑的弹簧动画。 */
+  html[data-island-booting="true"] .lg-island-root {
+    opacity: 0.01 !important;
+  }
   /* 思考脉冲在透明 WebView2 里会持续合成闪烁, 桌面端停掉它, 静态显示即可。 */
   body .lg-island-root .li2-thinking-box,
   body .lg-island-root .li2-thinking-box * {
@@ -115,6 +120,7 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
 (function () {
   "use strict";
 
+  try { document.documentElement.setAttribute("data-island-booting", "true"); } catch (error) {}
   function sendLog(kind, message) {
     try {
       fetch("/log", {
@@ -603,42 +609,34 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
     }
 
     /* ------------------------ size reporting to the host ---------------------- */
-    var PAGE_PAD_X = 80;
-    var PAGE_PAD_BOTTOM = 48;
-    var PAGE_ROOT_TOP = 10;
-    var PAGE_PILL_OFFSET = 4;
-    var PAGE_BAR_HEIGHT = 46;
-    var PAGE_EXPANDED_W = 640;
-    var compactStableW = 0;
-    var lastSizeKey = "";
+    // 桌面外壳是固定大小(720×724 DIP)的透明窗口, 页面不再要求 resize(WebView2 resize 会造成约 300ms 的
+    // 整页重排卡顿, 展开动画必然掉帧); 改为上报「灵动岛当前可见矩形」, 外壳用 SetWindowRgn 把窗口形状/命中
+    // 裁剪到该矩形, 矩形之外的透明区域点击穿透到后面的桌面。展开/收起动画全程零 resize。
+    var lastRegionKey = "";
+    var lastExpanded = null;
+    var collapseHoldUntil = 0;
 
-    function measure() {
+    function computeRegion() {
       var root = document.querySelector(".lg-island-root");
       if (!root) return null;
       var expanded = root.getAttribute("data-expanded") === "true";
       if (expanded) {
-        // offsetHeight 不受展开弹簧 transform 影响: 第一帧就报告最终高度, 窗口只 resize 一次。
+        var rr = root.getBoundingClientRect();
         var panel = root.querySelector(".lg-island-drawer .lg-island-panel");
         var panelH = panel ? panel.offsetHeight : 0;
-        if (!panelH) return null;
+        if (!panelH || rr.width < 2) return null;
         return {
-          w: PAGE_EXPANDED_W + PAGE_PAD_X,
-          h: Math.max(70, PAGE_ROOT_TOP + PAGE_BAR_HEIGHT + panelH + PAGE_PAD_BOTTOM)
+          expanded: true,
+          rect: { x: Math.round(rr.left), y: Math.round(rr.top), w: Math.round(rr.width), h: Math.round(46 + panelH) }
         };
       }
       var pill = root.querySelector(".lg-island-pill.lg-island-compact");
       if (!pill) return null;
-      var rect = pill.getBoundingClientRect();
-      if (rect.width < 2) return null;
-      // 收起态窗口宽度只增不减(16px 量化, 上限=展开宽度): 多任务轮询切换标题 / CPU 数字变化 /
-      // 心跳刷新都不会再让窗口反复 resize, 避免 WebView2 重排造成的周期性卡顿。
-      var rawW = Math.max(200, Math.ceil(rect.width) + PAGE_PAD_X);
-      var quantized = Math.min(PAGE_EXPANDED_W + PAGE_PAD_X, Math.ceil(rawW / 16) * 16);
-      if (quantized > compactStableW) compactStableW = quantized;
-      if (!compactStableW) compactStableW = quantized;
+      var r = pill.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return null;
       return {
-        w: compactStableW,
-        h: Math.max(70, PAGE_ROOT_TOP + PAGE_PILL_OFFSET + pill.offsetHeight + PAGE_PAD_BOTTOM)
+        expanded: false,
+        rect: { x: Math.floor(r.left), y: Math.floor(r.top), w: Math.ceil(r.width), h: Math.ceil(r.height) }
       };
     }
 
@@ -653,18 +651,25 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
     }
 
     function report() {
-      var size = measure();
-      if (!size) return;
-      var key = size.w + "x" + size.h;
-      if (key === lastSizeKey) return;
-      lastSizeKey = key;
-      if (!postToHost({ type: "island-size", w: size.w, h: size.h })) {
-        fetch("/size", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(size)
-        }).catch(function () {});
+      var info = computeRegion();
+      if (!info) return;
+      var now = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+      var expanded = info.expanded;
+      var prev = lastExpanded;
+      lastExpanded = expanded;
+      if (prev === true && !expanded) {
+        // 收起: 先让收回/淡出动画播完, 560ms 后再把窗口区域缩回胶囊矩形(避免动画被区域裁掉)。
+        collapseHoldUntil = now + 560;
+      } else if (expanded && collapseHoldUntil) {
+        collapseHoldUntil = 0;
       }
+      if (!expanded && now < collapseHoldUntil) return;
+      var pad = 2;
+      var rect = { x: info.rect.x - pad, y: info.rect.y - pad, w: info.rect.w + pad * 2, h: info.rect.h + pad * 2 };
+      var key = rect.x + "," + rect.y + "," + rect.w + "," + rect.h;
+      if (key === lastRegionKey) return;
+      lastRegionKey = key;
+      postToHost({ type: "island-region", rect: rect });
     }
 
     setInterval(report, 250);
@@ -761,6 +766,25 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
     } catch (error) {}
     return false;
   }
+
+  // 外壳按光标是否在岛矩形内切换点击穿透, 进出时同步一次合成 mouseenter/mouseleave,
+  // 保证悬停展开不受窗口交互开关切换的影响。
+  function dispatchRootMouse(type) {
+    try {
+      var root = document.querySelector(".lg-island-root");
+      if (root) root.dispatchEvent(new MouseEvent(type, { bubbles: false, cancelable: false }));
+    } catch (error) {}
+  }
+  try {
+    if (window.chrome && window.chrome.webview && typeof window.chrome.webview.addEventListener === "function") {
+      window.chrome.webview.addEventListener("message", function (event) {
+        var data = event && event.data;
+        if (!data) return;
+        if (data.type === "island-pointer-in") dispatchRootMouse("mouseenter");
+        else if (data.type === "island-pointer-out") dispatchRootMouse("mouseleave");
+      });
+    }
+  } catch (error) {}
 
   function postAnchor(settings, env) {
     var layout = settings && settings.islandLayout && typeof settings.islandLayout === "object" ? settings.islandLayout : null;
@@ -861,6 +885,31 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
     MiniReact.mount(rootVNode, document.getElementById("root"));
   }
 
+  // 启动后预热一次展开动画(隐藏绘制), 避免首次悬停才首次光栅化面板造成 ~200ms 长帧。
+  // 预热期间用 html[data-island-booting] 把岛设为几乎不可见, 完成后恢复显示。
+  var prewarmStarted = false;
+  function finishBooting() {
+    try { document.documentElement.removeAttribute("data-island-booting"); } catch (error) {}
+  }
+  function prewarmIsland() {
+    if (prewarmStarted) return;
+    var root = document.querySelector(".lg-island-root");
+    if (!root) {
+      setTimeout(prewarmIsland, 200);
+      return;
+    }
+    if (root.getAttribute("data-expanded") === "true") {
+      finishBooting();
+      return;
+    }
+    prewarmStarted = true;
+    try { root.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false, cancelable: false })); } catch (error) {}
+    setTimeout(function () {
+      try { root.dispatchEvent(new MouseEvent("mouseleave", { bubbles: false, cancelable: false })); } catch (error) {}
+      setTimeout(finishBooting, 560);
+    }, 560);
+  }
+
   async function boot() {
     window.__islandDesktop = true;
     sendLog("info", "boot");
@@ -913,6 +962,7 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
     applyPlugin(plugin);
     sendLog("info", "mounted");
     startEnvelopeWatch();
+    setTimeout(prewarmIsland, 60);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
