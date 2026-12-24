@@ -47,3 +47,14 @@
 - `tests/island.test.mjs`：宿主状态折叠、配置归一化、用量计价、`mountIsland` 路由、性能采样归一化、导图提取、`/mind /see /use` 命令与工具注册。
 - `tests/island-client.test.mjs`：把 `16-island.js` 放进 vm 沙箱直接测投影与工具函数。
 - `tests/locale.test.mjs`：八语字典键集合/顺序/占位符一致（704 键）与 `locale/*.json` 元数据。
+
+## 液态玻璃背景：ShuoweiFu/liquid-glass-js（v.26.12.24）
+
+灵动岛（软件内与桌面 WebView2 页共用同一份 `client/client.js`）的玻璃背景改为直接用 [liquid-glass-js](https://github.com/ShuoweiFu/liquid-glass-js) 的 WebGL2 着色器绘制：
+
+- **随仓库分发**：`client/liquid-glass-js/` 是 `liquid-glass-js` v1.1.0 `src/*.js` 原样副本（保留 Apache-2.0 `LICENSE` / `NOTICE`），不依赖主题引擎模块。
+- **宿主静态路由**：`host/island.js` 注册 prefix 路由 `GET /liquid-glass/island/lgj/<file>.js`（只允许 `/^[a-z0-9-]+\.js$/i`，`text/javascript`、`no-store`），桌面回环 `desktopRequestHandler` 有同样的 `/liquid-glass/island/lgj/` 分支；客户端用 `import("/liquid-glass/island/lgj/index.js")` 动态加载，失败时只告警并保留原 CSS 玻璃背景。
+- **`19-island-liquid.js`**：`islandLiquidPaint(canvas, theme, material)` 画一张 512×320 极光贴图作为 `setWallpaperCanvas` 源（深色加色发光、浅色 source-over 保留色相，`customColor` 为主色）；`islandLiquidMaterialValues(settings)` 把 `islandMaterial` 映射成 `{blur, flow, sat, dim}`（`blur*0.45` 上限 16、`flow=0.45+highlight*1.1`、`sat=saturation`、`dim=(1-opacity)*0.8+(brightness<1?(1-brightness)*0.6:0)`）；`IslandLiquidBackdrop` 创建不进 React 树的 host div，收起时挂进 `.lg-island-pill.lg-island-compact`，展开时挂进 `.lg-island-drawer .lg-island-drawer-inner`（覆盖 46px 顶栏 + 面板），`createLiquidCanvas({container: host})` + `setUpscale({mode:"off"})` + `setTargetFps(30)` + `start()`，`pointermove` 转发 `setMouse`，页面隐藏 `setPaused("hidden", …)`，卸载时 `dispose()`；首帧后给 `.lg-island-root` 加 `lg-island-liquid-on`。
+- **样式**：`07-styles.js` 末尾的 `.lg-island-liquid-host*` 规则把 host `position:absolute; z-index:0`，面板 host 用 `top:-46px` 覆盖顶栏；`liquid-on` 时把胶囊/展开皮肤/面板背景与 `backdrop-filter` 强制透明，只保留内容层 `z-index:1`，并在展开时去掉紧凑胶囊内阴影避免空心残影。
+- **构建**：`scripts/build-client.mjs` 的 `PARTS` 在 `11-ui.js` 后加入 `19-island-liquid.js`。
+- 实测（Chromium 加载桌面页 + standalone 包）：深/浅主题收起胶囊与展开面板均由液态画布绘制，`<canvas data-liquid-glass>` 尺寸随容器（596×46 / 768×798），面板背景计算值 `rgba(0,0,0,0)`；`/ljg/index.js` 返回 `text/javascript`，无脚本错误。

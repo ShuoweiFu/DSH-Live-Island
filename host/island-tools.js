@@ -626,6 +626,28 @@ function desktopRequestHandler(getSnapshot, options = {}) {
           }
           return;
         }
+        if (pathname.indexOf('/liquid-glass/island/lgj/') === 0) {
+          const name = pathname.slice('/liquid-glass/island/lgj/'.length);
+          if (/^[a-z0-9-]+\.js$/i.test(name)) {
+            let text = '';
+            try {
+              text = readFileSync(desktopClientFile('liquid-glass-js/src/' + name), 'utf8');
+            } catch {
+              text = '';
+            }
+            if (text) {
+              response.writeHead(200, {
+                'content-type': 'text/javascript; charset=utf-8',
+                'content-length': Buffer.byteLength(text),
+                'cache-control': 'no-store',
+              });
+              response.end(text);
+              return;
+            }
+          }
+          sendJson(404, {});
+          return;
+        }
         if (pathname.indexOf('/liquid-glass/') === 0) {
           sendJson(200, {});
           return;

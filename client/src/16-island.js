@@ -5584,6 +5584,7 @@
 							if (!event.currentTarget.contains(event.relatedTarget)) leaveIsland();
 						}
 					},
+					h(IslandLiquidBackdrop, { expanded, panelMounted, settings, theme: surfaceTheme }),
 					h(
 						"button",
 						{

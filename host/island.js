@@ -17,6 +17,7 @@ import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'no
 import { cpus, freemem, loadavg, platform, release, totalmem, uptime } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { homedir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 import { jsonResponse } from './json-util.js';
 import { createPerfSampler } from './island-perf.js';
@@ -2232,6 +2233,29 @@ export function mountIsland(ctx, options = {}) {
           error: String(error?.message ?? error),
           sessions: [],
         }, 200);
+      }
+    },
+  });
+
+  // liquid-glass-js 静态 ESM 模块: 灵动岛液态玻璃材质在浏览器里动态 import() 这些文件。
+  registerRoute({
+    kind: 'prefix',
+    path: '/liquid-glass/island/lgj',
+    resource: async (request) => {
+      try {
+        const url = new URL(request.url, 'http://127.0.0.1');
+        const name = url.pathname.slice('/liquid-glass/island/lgj/'.length);
+        if (!/^[a-z0-9-]+\.js$/i.test(name)) {
+          return new Response('not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+        }
+        const file = fileURLToPath(new URL('../client/liquid-glass-js/src/' + name, import.meta.url));
+        const text = await readFile(file, 'utf8');
+        return new Response(text, {
+          status: 200,
+          headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' },
+        });
+      } catch (error) {
+        return new Response('not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
       }
     },
   });

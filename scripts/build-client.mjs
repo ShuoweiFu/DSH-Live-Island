@@ -95,6 +95,7 @@ const PARTS = [
   "02-locale.js",
   "07-styles.js",
   "11-ui.js",
+  "19-island-liquid.js",
   "16-island.js",
   "20-apply.js",
   "_epilogue.js",

@@ -11107,3 +11107,75 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
+/* ---------------------------------------------------------------------------
+   灵动岛液态玻璃材质 (ShuoweiFu/liquid-glass-js): host 画布铺在胶囊/抽屉底下,
+   岛的 CSS 玻璃背景透明化, 由 createLiquidCanvas 的 WebGL2 液态着色器透出。
+--------------------------------------------------------------------------- */
+.lg-island-liquid-host {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	overflow: hidden;
+	pointer-events: none;
+	border-radius: inherit;
+}
+
+.lg-island-liquid-host canvas {
+	border-radius: inherit;
+}
+
+.lg-island-liquid-host--panel {
+	top: -46px;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	width: auto;
+	height: auto;
+	z-index: 0;
+	border-radius: 28px;
+}
+
+.lg-island-liquid-host--bar {
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	width: auto;
+	height: auto;
+	z-index: 0;
+	border-radius: 28px;
+}
+
+/* 展开时紧凑胶囊的背景已透明, 但它的内描边阴影会留下一个空心胶囊残影,
+   液态画布接管背景后去掉阴影, 只保留文字做交叉淡出。 */
+.lg-island-root.lg-island-liquid-on[data-expanded="true"] > .lg-island-pill.lg-island-compact {
+	box-shadow: none !important;
+}
+
+.lg-island-root.lg-island-liquid-on > .lg-island-pill.lg-island-compact,
+.lg-island-root.lg-island-liquid-on[data-material]:not([data-offline="true"]) > .lg-island-pill.lg-island-compact,
+.lg-island-root.lg-island-liquid-on .lg-island-expanded-skin,
+.lg-island-root.lg-island-liquid-on[data-material]:not([data-offline="true"]) .lg-island-expanded-skin,
+.lg-island-root.lg-island-liquid-on .lg-island-panel,
+.lg-island-root.lg-island-liquid-on[data-material]:not([data-offline="true"]) .lg-island-panel {
+	background: transparent !important;
+	background-color: transparent !important;
+	background-image: none !important;
+}
+
+.lg-island-root.lg-island-liquid-on > .lg-island-pill.lg-island-compact {
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
+}
+
+.lg-island-root.lg-island-liquid-on .lg-island-pill > :not(.lg-island-liquid-host),
+.lg-island-root.lg-island-liquid-on .lg-island-expanded-content,
+.lg-island-root.lg-island-liquid-on .lg-island-drawer-inner > .lg-island-panel {
+	position: relative;
+	z-index: 1;
+}
+
+.lg-island-root.lg-island-liquid-on .lg-island-liquid-host + * {
+	position: relative;
+	z-index: 1;
+}
