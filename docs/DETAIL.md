@@ -68,3 +68,11 @@
 - **客户端渲染** `IslandLiquidBackdrop`（`19-island-liquid.js`）新增图片层与压暗层：收起挂胶囊、展开挂抽屉（沿用已有 host 生命周期与 ResizeObserver）；`<img>` 用实测几何铺入 host，暗层按 `dim 0..90%` 只覆盖图片矩形；自定义壁纸激活时隐藏并暂停 liquid-glass-js canvas，切回其他材质恢复。`lg-island-liquid-host--custom` 提供玻璃底色作为「完整适应」留白与图片加载失败回退；`liquid-on` 时透明化岛表面并去掉 backdrop-filter。
 - **设置 UI** `IslandWallpaperControls` / `IslandBackgroundCropDialog`（`16-island.js`，主项目与提取仓库设置面板共用）：材质选「自定义壁纸」后显示选择/更换/清除图片、缩放方式、压暗、裁切缩放与「调整保留区域…」——弹窗等比展示原图，实线框=收起态、虚线框=展开态，拖动移动裁切中心、滚轮缩放（1.12^steps，1..4×），重置/取消/确定。设置字段 `islandMaterial.background`（`present/rev/name/width/height/fit/dim/zoom/anchorX/anchorY`）经 `03-settings.js` / `00-core.js` 归一化并随桌面设置信封同步。
 - 八语字典 +22 键（704 → 726）。实测 mock：16:9 测试图 cover 模式收起胶囊 497×38 与展开 640×359 均按中心裁切绘制、`--island-expanded-w:640px` / `--island-panel-max-h:314px` 生效、面板背景透明且 backdrop-filter=none；contain 模式胶囊内图片按比例居中（68×38）四周透出玻璃底色；桌面回环 `/background/image` 正确返回图片。
+
+### 动态壁纸（GIF / 动态 WebP / MP4 / WebM，v.26.12.25）
+
+- **上传**：`islandMaterial.background.kind` 区分 `image` / `video`；图片与视频都经 FileReader → dataURL → `POST /liquid-glass/island/tools/background`（≤40 MB；`host/island-background.js` 白名单 `image/(png|jpeg|jpg|webp|gif|bmp)` 与 `video/(mp4|webm)`）。视频先在客户端用临时 `<video>` 读 `videoWidth/videoHeight`。
+- **渲染**：`IslandLiquidBackdrop` 在 host 内同时创建 `<img>` 与 `<video muted loop autoplay playsinline preload="auto">`，按 `background.kind` 切换显示（`lg-island-liquid-host--media-video`），共用同一套 `islandWallpaperRects` 几何与压暗层；`loadeddata/canplay` 后置 `opacity:1` 并 `play()`，页面不可见或切回其他材质时自动 `pause()`。GIF / 动态 WebP 走 `<img>` 原生动画。
+- **Range**：`sendBackgroundImage()` 处理 `Range: bytes=…` 返回 206 + `Content-Range` / `Accept-Ranges: bytes`（DSH 路由与桌面回环共用），保证视频循环播放与内部 seek；`GET /liquid-glass/island/background/image` 同时返回图片/视频。
+- **裁切选择器**：视频壁纸用 `<video>` 预览（静音循环），拖动/滚轮逻辑与图片一致。
+- 实测：2 秒 640×360 测试 MP4（16KB）通过 mock 桌面页加载，`readyState=4`、`paused=false`、`currentTime` 持续前进并循环；收起胶囊 497×38 与展开 640×359 均正确铺放，标题轮询宽度变化时视频/暗层同步跟随。

@@ -103,6 +103,7 @@
 				timers: [],
 				onVis: null,
 				img: null,
+				video: null,
 				dim: null,
 				bgReady: false,
 				customActive: false,
@@ -132,14 +133,36 @@
 				}
 			};
 			const isCustomActive = () => Boolean(viewRef.current.material && viewRef.current.material.backgroundActive);
+			const isCustomVideo = () => {
+				const mat = viewRef.current.material;
+				return Boolean(mat && mat.background && mat.background.kind === "video");
+			};
 			const syncPause = () => {
 				const st = stateRef.current;
-				if (!st.renderer || typeof st.renderer.setPaused !== "function") return;
-				try {
-					st.renderer.setPaused("custom-bg", isCustomActive());
-					st.renderer.setPaused("hidden", typeof document !== "undefined" && document.visibilityState === "hidden");
-				} catch (error) {
-					/* optional */
+				const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+				if (st.renderer && typeof st.renderer.setPaused === "function") {
+					try {
+						st.renderer.setPaused("custom-bg", isCustomActive());
+						st.renderer.setPaused("hidden", hidden);
+					} catch (error) {
+						/* optional */
+					}
+				}
+				// 动态视频壁纸: 仅在自定义壁纸为视频、页面可见且已就绪时播放, 其余情况暂停省电
+				const video = st.video;
+				if (video) {
+					try {
+						if (isCustomActive() && isCustomVideo() && !hidden && st.bgReady && video.src) {
+							if (video.paused) {
+								const playing = video.play();
+								if (playing && typeof playing.catch === "function") playing.catch(() => {});
+							}
+						} else if (!video.paused) {
+							video.pause();
+						}
+					} catch (error) {
+						/* optional */
+					}
 				}
 			};
 			const syncLiquidOn = () => {
@@ -150,26 +173,27 @@
 				const on = Boolean(st.liquidOn || (isCustomActive() && st.bgReady));
 				if (root.classList) root.classList.toggle("lg-island-liquid-on", on);
 			};
-			// 自定义壁纸: 把图片按等比缩放 + 裁切中心铺进 host, 并叠一层可按压暗
+			// 自定义壁纸: 把图片/视频按等比缩放 + 裁切中心铺进 host, 并叠一层可按压暗
 			const layoutCustom = () => {
 				const st = stateRef.current;
 				const host = hostRef.current;
-				if (!host || !st.img) return;
+				const video = isCustomVideo() ? st.video : null;
+				const media = video || st.img;
+				if (!host || !media) return;
 				const view = viewRef.current;
 				const mat = view.material || {};
 				const bg = mat.background || {};
 				const w = host.clientWidth || host.offsetWidth || 0;
 				const h = host.clientHeight || host.offsetHeight || 0;
 				if (!w || !h) return;
-				const iw = st.img.naturalWidth || Number(bg.width) || 0;
-				const ih = st.img.naturalHeight || Number(bg.height) || 0;
+				const iw = video ? video.videoWidth || Number(bg.width) || 0 : st.img.naturalWidth || Number(bg.width) || 0;
+				const ih = video ? video.videoHeight || Number(bg.height) || 0 : st.img.naturalHeight || Number(bg.height) || 0;
 				if (!iw || !ih) return;
 				const rect = islandWallpaperRects(iw, ih, w, h, bg.fit, bg.anchorX, bg.anchorY, bg.zoom);
-				const img = st.img;
-				img.style.left = rect.x.toFixed(2) + "px";
-				img.style.top = rect.y.toFixed(2) + "px";
-				img.style.width = rect.w.toFixed(2) + "px";
-				img.style.height = rect.h.toFixed(2) + "px";
+				media.style.left = rect.x.toFixed(2) + "px";
+				media.style.top = rect.y.toFixed(2) + "px";
+				media.style.width = rect.w.toFixed(2) + "px";
+				media.style.height = rect.h.toFixed(2) + "px";
 				if (st.dim) {
 					st.dim.style.left = rect.x.toFixed(2) + "px";
 					st.dim.style.top = rect.y.toFixed(2) + "px";
@@ -198,8 +222,9 @@
 				if (!root) return;
 				const view = viewRef.current;
 				const custom = isCustomActive() ? " lg-island-liquid-host--custom" : "";
+				const mediaClass = isCustomActive() && isCustomVideo() ? " lg-island-liquid-host--media-video" : "";
 				const setPart = (part) => {
-					host.className = "lg-island-liquid-host lg-island-liquid-host--" + part + custom;
+					host.className = "lg-island-liquid-host lg-island-liquid-host--" + part + custom + mediaClass;
 				};
 				const attach = (parent, part) => {
 					setPart(part);
@@ -245,10 +270,24 @@
 				bgImg.decoding = "async";
 				bgImg.style.opacity = "0";
 				host.appendChild(bgImg);
+				// 动态壁纸视频层 (MP4 / WebM): 静音循环自动播放, 与图片层按 kind 切换显示
+				const bgVideo = document.createElement("video");
+				bgVideo.className = "lg-island-custom-video";
+				bgVideo.muted = true;
+				bgVideo.defaultMuted = true;
+				bgVideo.loop = true;
+				bgVideo.autoplay = true;
+				bgVideo.playsInline = true;
+				bgVideo.setAttribute("muted", "");
+				bgVideo.setAttribute("playsinline", "");
+				bgVideo.preload = "auto";
+				bgVideo.style.opacity = "0";
+				host.appendChild(bgVideo);
 				const bgDim = document.createElement("span");
 				bgDim.className = "lg-island-custom-dim";
 				host.appendChild(bgDim);
 				st.img = bgImg;
+				st.video = bgVideo;
 				st.dim = bgDim;
 				const source = document.createElement("canvas");
 				source.width = 512;
@@ -346,6 +385,16 @@
 					}
 					hostRef.current = null;
 					st.img = null;
+					if (st.video) {
+						try {
+							st.video.pause();
+							st.video.removeAttribute("src");
+							st.video.load();
+						} catch (error) {
+							/* ignore */
+						}
+					}
+					st.video = null;
 					st.dim = null;
 					const root = document.querySelector(".lg-island-root");
 					if (root && root.classList) root.classList.remove("lg-island-liquid-on");
@@ -362,43 +411,95 @@
 				syncLiquidOn();
 			}, [materialKey]);
 
-			// 自定义壁纸图片加载: 仅当材质模式为 custom 且存在已上传图片时请求
+			// 自定义壁纸图片/视频加载: 仅当材质模式为 custom 且存在已上传文件时请求
 			// /liquid-glass/island/background/image (软件内走 DSH 路由, 桌面岛走回环).
 			const bgMeta = (material && material.background) || {};
 			const customBgActive = Boolean(material && material.backgroundActive);
 			const customBgRev = customBgActive ? String(bgMeta.rev || "") : "";
+			const customBgKind = customBgActive ? (bgMeta.kind === "video" ? "video" : "image") : "";
 			useEffect(() => {
 				const st = stateRef.current;
 				const host = hostRef.current;
 				if (!host) return undefined;
+				const isVideo = customBgKind === "video";
 				st.customActive = customBgActive;
-				if (host.classList) host.classList.toggle("lg-island-liquid-host--custom", customBgActive);
+				if (host.classList) {
+					host.classList.toggle("lg-island-liquid-host--custom", customBgActive);
+					host.classList.toggle("lg-island-liquid-host--media-video", Boolean(customBgActive && isVideo));
+				}
+				const media = isVideo ? st.video : st.img;
+				const other = isVideo ? st.img : st.video;
+				if (other) {
+					other.style.opacity = "0";
+					if (other.tagName === "VIDEO" && !other.paused) {
+						try {
+							other.pause();
+						} catch (error) {
+							/* ignore */
+						}
+					}
+				}
 				syncPause();
-				if (!customBgActive || !st.img) {
+				if (!customBgActive || !media) {
 					st.bgReady = false;
-					if (st.img) st.img.style.opacity = "0";
+					if (media) media.style.opacity = "0";
+					syncPause();
 					syncLiquidOn();
 					return undefined;
 				}
 				st.bgReady = false;
-				st.img.style.opacity = "0";
+				media.style.opacity = "0";
 				syncLiquidOn();
-				const img = st.img;
 				const url = islandBackgroundImageUrl(bgMeta);
 				let cancelled = false;
-				const onLoad = () => {
+				const onReady = () => {
 					if (cancelled || st.disposed) return;
 					st.bgReady = true;
-					img.style.opacity = "1";
+					media.style.opacity = "1";
 					layoutCustom();
 					syncLiquidOn();
+					syncPause();
 				};
 				const onError = () => {
 					if (cancelled || st.disposed) return;
 					st.bgReady = false;
-					img.style.opacity = "0";
+					media.style.opacity = "0";
 					syncLiquidOn();
 				};
+				if (isVideo) {
+					const video = media;
+					video.muted = true;
+					video.loop = true;
+					video.playsInline = true;
+					const onVideoReady = () => {
+						if (cancelled || st.disposed) return;
+						if (!video.videoWidth || !video.videoHeight) return;
+						onReady();
+					};
+					video.addEventListener("loadeddata", onVideoReady);
+					video.addEventListener("canplay", onVideoReady);
+					video.addEventListener("error", onError);
+					video.src = url;
+					try {
+						video.load();
+					} catch (error) {
+						/* ignore */
+					}
+					if (video.readyState >= 2 && video.videoWidth > 0) onVideoReady();
+					return () => {
+						cancelled = true;
+						video.removeEventListener("loadeddata", onVideoReady);
+						video.removeEventListener("canplay", onVideoReady);
+						video.removeEventListener("error", onError);
+						try {
+							video.pause();
+						} catch (error) {
+							/* ignore */
+						}
+					};
+				}
+				const img = media;
+				const onLoad = () => onReady();
 				img.addEventListener("load", onLoad);
 				img.addEventListener("error", onError);
 				img.src = url;
@@ -408,7 +509,7 @@
 					img.removeEventListener("load", onLoad);
 					img.removeEventListener("error", onError);
 				};
-			}, [customBgActive, customBgRev]);
+			}, [customBgActive, customBgRev, customBgKind]);
 
 			useEffect(() => {
 				placeHost();

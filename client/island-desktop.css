@@ -11237,7 +11237,8 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 	background: var(--island-glass-strong, rgba(18, 22, 31, 0.86));
 }
 
-.lg-island-liquid-host > .lg-island-custom-image {
+.lg-island-liquid-host > .lg-island-custom-image,
+.lg-island-liquid-host > .lg-island-custom-video {
 	position: absolute;
 	left: 0;
 	top: 0;
@@ -11248,6 +11249,11 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 	pointer-events: none;
 	user-select: none;
 	transition: opacity 0.18s ease;
+}
+
+.lg-island-liquid-host > .lg-island-custom-video {
+	object-fit: fill;
+	background: transparent;
 }
 
 .lg-island-liquid-host > .lg-island-custom-dim {
@@ -11265,7 +11271,16 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 }
 
 .lg-island-liquid-host:not(.lg-island-liquid-host--custom) > .lg-island-custom-image,
+.lg-island-liquid-host:not(.lg-island-liquid-host--custom) > .lg-island-custom-video,
 .lg-island-liquid-host:not(.lg-island-liquid-host--custom) > .lg-island-custom-dim {
+	display: none !important;
+}
+
+.lg-island-liquid-host--media-video > .lg-island-custom-image {
+	display: none !important;
+}
+
+.lg-island-liquid-host:not(.lg-island-liquid-host--media-video) > .lg-island-custom-video {
 	display: none !important;
 }
 
@@ -11357,7 +11372,8 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 	cursor: grabbing;
 }
 
-.lg-island-bg-crop-image img {
+.lg-island-bg-crop-image img,
+.lg-island-bg-crop-image video {
 	display: block;
 	max-width: 100%;
 	max-height: min(56vh, 420px);

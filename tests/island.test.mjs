@@ -313,11 +313,21 @@ test('island custom wallpaper store validates, persists and clears data URLs', a
   assert.equal(meta.name, 'wall.png');
   assert.equal(meta.width, 1920);
   assert.equal(meta.height, 1080);
+  assert.equal(meta.kind, 'image');
   assert.deepEqual(readBackgroundMeta(), meta);
   const img = backgroundImage();
   assert.equal(img.mime, 'image/png');
   assert.ok(img.buffer.length > 10);
   assert.equal(img.rev, meta.rev);
+
+  // Dynamic wallpaper: MP4/WebM video is stored the same way and reported as kind=video.
+  const clip = Buffer.from('0123456789abcdefghijklmnopqrstuvwxyz').toString('base64');
+  const videoMeta = saveBackground({ dataUrl: 'data:video/mp4;base64,' + clip, name: 'clip.mp4', width: 1920, height: 1080, kind: 'video' });
+  assert.equal(videoMeta.kind, 'video');
+  const video = backgroundImage();
+  assert.equal(video.mime, 'video/mp4');
+  assert.equal(video.kind, 'video');
+  assert.equal(video.buffer.toString(), '0123456789abcdefghijklmnopqrstuvwxyz');
 
   const cleared = clearBackground();
   assert.equal(cleared.present, false);

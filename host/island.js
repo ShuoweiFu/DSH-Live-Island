@@ -23,7 +23,7 @@ import { jsonResponse } from './json-util.js';
 import { createPerfSampler } from './island-perf.js';
 import { adminStatus, desktopInput, desktopIslandStatus, sendKeysText, startDesktopIsland, stopDesktopIsland, takeScreenshot } from './island-tools.js';
 import { handleCanvasOp, stopCanvasWindows } from './island-canvas.js';
-import { backgroundImage, clearBackground, readBackgroundMeta, saveBackground } from './island-background.js';
+import { backgroundImage, clearBackground, readBackgroundMeta, saveBackground, sendBackgroundImage } from './island-background.js';
 
 export const ISLAND_SCHEMA_VERSION = '1.1.0';
 export const ISLAND_STATE_PATH = '/liquid-glass/island/state';
@@ -2276,7 +2276,7 @@ export function mountIsland(ctx, options = {}) {
           sendJson(response, 405, { ok: false, error: 'method not allowed' }, { allow: 'GET, POST' });
           return;
         }
-        const body = await readBody(request, 40 * 1024 * 1024);
+        const body = await readBody(request, 80 * 1024 * 1024);
         const op = body && typeof body.op === 'string' ? body.op : '';
         if (op === 'clear') {
           sendJson(response, 200, { ok: true, ...clearBackground() });
@@ -2312,12 +2312,7 @@ export function mountIsland(ctx, options = {}) {
         sendJson(response, 404, { ok: false, error: 'no background image' });
         return;
       }
-      response.writeHead(200, {
-        'content-type': image.mime,
-        'content-length': image.buffer.length,
-        'cache-control': 'no-store',
-      });
-      response.end(image.buffer);
+      sendBackgroundImage(request, response, image);
     },
   });
 

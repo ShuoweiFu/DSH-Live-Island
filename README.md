@@ -15,7 +15,7 @@
 | **斜杠命令** | `/mind <请求>`：先让 AI 输出 ` ```mindmap ` 代码块（`# 根主题` + 缩进 `- 子节点`），并让灵动岛**只展开显示思维导图**；`/see [问题]`：让 AI 用 `desktop_screenshot` 看桌面；`/use <任务>`：让 AI 用 `desktop_input` 操控鼠标键盘 |
 | **桌面级灵动岛**（提权至系统） | 置顶透明 WPF + WebView2 窗口；悬停展开 / 点击收起 / 多任务轮询；位置（居中 / 左 / 右）与缩放跟随设置；桌面页与软件内完全同一套 UI |
 | **画板** | 岛内只做管理（画板列表、新建、本地打开、另存为、删除）；绘制在独立 WebView2 窗口中打开，窗口大小为 DSH 窗口的一半 |
-| **材质与主题** | 深 / 浅主题（auto 跟随 DSH）；岛背景统一由内置的 [ShuoweiFu/liquid-glass-js](https://github.com/ShuoweiFu/liquid-glass-js) WebGL2 液态着色器实时绘制（`client/liquid-glass-js/`，动态 `import()`，失败时回退原 CSS 玻璃）；**自定义壁纸**（材质模式「自定义壁纸」）：上传图片（存宿主 `~/.dsh/island-background.json`，软件内与桌面岛共用），支持填充裁切 / 完整适应、背景压暗 0–90%、裁切缩放 1–4×、拖拽/滚轮可视化选择保留区域；展开宽高按壁纸宽高比在 640×666 内自适应。透明度 / 模糊 / 饱和度 / 亮度 / 高光 / 颗粒映射到着色器参数，`customColor` 作为极光主色 |
+| **材质与主题** | 深 / 浅主题（auto 跟随 DSH）；岛背景统一由内置的 [ShuoweiFu/liquid-glass-js](https://github.com/ShuoweiFu/liquid-glass-js) WebGL2 液态着色器实时绘制（`client/liquid-glass-js/`，动态 `import()`，失败时回退原 CSS 玻璃）；**自定义壁纸**（材质模式「自定义壁纸」）：上传图片或动态壁纸（GIF / 动态 WebP / MP4 / WebM，≤40MB；存宿主 `~/.dsh/island-background.json`，软件内与桌面岛共用），支持填充裁切 / 完整适应、背景压暗 0–90%、裁切缩放 1–4×、拖拽/滚轮可视化选择保留区域；视频静音循环播放（支持 Range 分片），展开宽高按壁纸宽高比在 640×666 内自适应。透明度 / 模糊 / 饱和度 / 亮度 / 高光 / 颗粒映射到着色器参数，`customColor` 作为极光主色 |
 | **动画优先** | 岛展开 / 收起期间壁纸渲染器（若同时安装主题引擎）自动让路约 0.7s；抽屉动画只走合成层（transform/opacity） |
 | **八种语言** | 简体中文、English、日本語、Deutsch、Español、Français、Português、Русский |
 

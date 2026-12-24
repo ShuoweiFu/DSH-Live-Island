@@ -13,7 +13,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ISLAND_DESKTOP_PAGE } from './island-desktop-page.js';
-import { backgroundImage, readBackgroundMeta } from './island-background.js';
+import { backgroundImage, readBackgroundMeta, sendBackgroundImage } from './island-background.js';
 
 function runPowerShell(script, env = {}, timeoutMs = 15000) {
   return new Promise((resolve) => {
@@ -637,12 +637,7 @@ function desktopRequestHandler(getSnapshot, options = {}) {
             sendJson(404, { ok: false, error: 'no background image' });
             return;
           }
-          response.writeHead(200, {
-            'content-type': image.mime,
-            'content-length': image.buffer.length,
-            'cache-control': 'no-store',
-          });
-          response.end(image.buffer);
+          sendBackgroundImage(request, response, image);
           return;
         }
         if (pathname.indexOf('/liquid-glass/island/lgj/') === 0) {

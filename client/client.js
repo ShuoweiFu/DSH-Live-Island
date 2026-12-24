@@ -8,7 +8,7 @@
 		// the same endpoints the original bundled island used (see host/island.js).
 		const API = "/liquid-glass";
 		/** Bumped by scripts/build-client.mjs with the wall clock. */
-		const CLIENT_BUILD = "v.26.12.25.000804";
+		const CLIENT_BUILD = "v.26.12.25.001308";
 		/** Shared with Theme Engine so an existing island configuration keeps working. */
 		const STORAGE_KEY = "dsh-liquid-glass.settings.v3";
 		/** Selected locale tag; kept in sync by apply() so uiT() has a copy. */
@@ -47,7 +47,7 @@
 				customColor: "#4c6fff",
 				// 自定义壁纸: 图片本体存在宿主 ~/.dsh/island-background.json,
 				// 这里只保存版本与等比裁切几何 (与 Python 版 background_rects 一致).
-				background: { present: false, rev: "", name: "", width: 0, height: 0, fit: "cover", dim: 45, zoom: 1, anchorX: 0.5, anchorY: 0.5 }
+				background: { present: false, rev: "", name: "", width: 0, height: 0, kind: "image", fit: "cover", dim: 45, zoom: 1, anchorX: 0.5, anchorY: 0.5 }
 			},
 			islandLayout: { position: "center", size: 1, animation: "full" }
 		});
@@ -78,6 +78,7 @@
 				name: typeof bgRaw.name === "string" ? bgRaw.name.slice(0, 160) : "",
 				width: Math.round(num(bgRaw.width, 0, 0, 20000)),
 				height: Math.round(num(bgRaw.height, 0, 0, 20000)),
+				kind: bgRaw.kind === "video" ? "video" : "image",
 				fit: bgRaw.fit === "contain" ? "contain" : "cover",
 				dim: Math.round(num(bgRaw.dim, 45, 0, 90)),
 				zoom: Math.round(num(bgRaw.zoom, 1, 1, 4) * 100) / 100,
@@ -846,12 +847,13 @@
 			islandMaterialCustomColorHint: "Der Algorithmus leitet aus dieser Farbe einen Aurora-/Glow-Hintergrund ab.",
 			islandBgImage: "Eigenes Hintergrundbild",
 			islandBgImageHint: "Bild als Insel-Hintergrund wählen; App- und Desktop-Insel teilen es, proportional mit Ausschnittanker gezeichnet.",
+			islandBgVideo: "Video",
 			islandBgChoose: "Bild wählen…",
 			islandBgReplace: "Bild ersetzen…",
 			islandBgClear: "Entfernen",
 			islandBgUploading: "Wird hochgeladen…",
 			islandBgInvalid: "Bild konnte nicht gelesen werden (PNG / JPG / WebP / GIF / BMP)",
-			islandBgTooLarge: "Bild ist zu groß (max. 20 MB)",
+			islandBgTooLarge: "Bild ist zu groß (max. 40 MB)",
 			islandBgFit: "Skalierungsmodus",
 			islandBgFitHint: "Füllen füllt die ganze Insel; Einpassen zeigt das ganze Bild mit Glas ringsum.",
 			islandBgFitCover: "Füllen (Ausschnitt)",
@@ -1576,12 +1578,13 @@
 			islandMaterialCustomColorHint: "El algoritmo de fondo personalizado deriva un fondo aurora/brillo a partir de este color.",
 			islandBgImage: "Fondo de pantalla personalizado",
 			islandBgImageHint: "Elige una imagen como fondo de la isla; se comparte entre la app y el escritorio y se dibuja proporcionalmente con ancla de recorte.",
+			islandBgVideo: "Vídeo",
 			islandBgChoose: "Elegir imagen…",
 			islandBgReplace: "Cambiar imagen…",
 			islandBgClear: "Quitar",
 			islandBgUploading: "Subiendo…",
 			islandBgInvalid: "No se pudo leer la imagen (PNG / JPG / WebP / GIF / BMP)",
-			islandBgTooLarge: "La imagen es demasiado grande (máx. 20 MB)",
+			islandBgTooLarge: "La imagen es demasiado grande (máx. 40 MB)",
 			islandBgFit: "Modo de escala",
 			islandBgFitHint: "Cubrir llena toda la isla; Ajustar muestra la imagen completa con cristal alrededor.",
 			islandBgFitCover: "Cubrir (recortar)",
@@ -2306,12 +2309,13 @@
 			islandMaterialCustomColorHint: "L'algorithme de fond personnalisé dérive un fond aurore/lueur à partir de cette couleur.",
 			islandBgImage: "Fond d'écran personnalisé",
 			islandBgImageHint: "Choisissez une image comme fond de l'île ; partagée entre l'app et le bureau, dessinée proportionnellement avec ancre de recadrage.",
+			islandBgVideo: "Vidéo",
 			islandBgChoose: "Choisir une image…",
 			islandBgReplace: "Remplacer l'image…",
 			islandBgClear: "Effacer",
 			islandBgUploading: "Envoi…",
 			islandBgInvalid: "Impossible de lire cette image (PNG / JPG / WebP / GIF / BMP)",
-			islandBgTooLarge: "Image trop lourde (20 Mo max)",
+			islandBgTooLarge: "Image trop lourde (40 Mo max)",
 			islandBgFit: "Mode d'échelle",
 			islandBgFitHint: "Couvrir remplit toute l'île ; Ajuster garde l'image entière avec du verre autour.",
 			islandBgFitCover: "Couvrir (recadrer)",
@@ -3036,12 +3040,13 @@
 			islandMaterialCustomColorHint: "カスタム背景アルゴリズムがこの色からオーロラ/グロー背景を生成します。",
 			islandBgImage: "カスタム壁紙",
 			islandBgImageHint: "画像を島の背景に設定します。アプリ内とデスクトップで共有され、比率を保って切り抜き中心を基準に描画されます。",
+			islandBgVideo: "動画",
 			islandBgChoose: "画像を選択…",
 			islandBgReplace: "画像を変更…",
 			islandBgClear: "クリア",
 			islandBgUploading: "アップロード中…",
 			islandBgInvalid: "画像を読み込めません（PNG / JPG / WebP / GIF / BMP）",
-			islandBgTooLarge: "画像が大きすぎます（最大 20 MB）",
+			islandBgTooLarge: "画像が大きすぎます（最大 40 MB）",
 			islandBgFit: "拡縮方法",
 			islandBgFitHint: "塗りつぶしは島全体を覆い、全体を表示は周囲にガラスを残して画像全体を表示します。",
 			islandBgFitCover: "塗りつぶし（切り抜き）",
@@ -3767,12 +3772,13 @@
 			islandMaterialCustomColorHint: "O algoritmo de fundo personalizado deriva um fundo aurora/brilho a partir desta cor.",
 			islandBgImage: "Papel de parede personalizado",
 			islandBgImageHint: "Escolha uma imagem como fundo da ilha; compartilhada entre o app e o desktop e desenhada proporcionalmente com âncora de recorte.",
+			islandBgVideo: "Vídeo",
 			islandBgChoose: "Escolher imagem…",
 			islandBgReplace: "Trocar imagem…",
 			islandBgClear: "Limpar",
 			islandBgUploading: "Enviando…",
 			islandBgInvalid: "Não foi possível ler a imagem (PNG / JPG / WebP / GIF / BMP)",
-			islandBgTooLarge: "Imagem muito grande (máx. 20 MB)",
+			islandBgTooLarge: "Imagem muito grande (máx. 40 MB)",
 			islandBgFit: "Modo de escala",
 			islandBgFitHint: "Cobrir preenche toda a ilha; Ajustar mantém a imagem inteira com vidro ao redor.",
 			islandBgFitCover: "Cobrir (recortar)",
@@ -4497,12 +4503,13 @@
 			islandMaterialCustomColorHint: "Алгоритм пользовательского фона строит фон-аврору/свечение из этого цвета.",
 			islandBgImage: "Свои обои",
 			islandBgImageHint: "Выберите изображение для фона острова; общее для приложения и рабочего стола, рисуется пропорционально с центром кадрирования.",
+			islandBgVideo: "Видео",
 			islandBgChoose: "Выбрать изображение…",
 			islandBgReplace: "Заменить изображение…",
 			islandBgClear: "Очистить",
 			islandBgUploading: "Загрузка…",
 			islandBgInvalid: "Не удалось прочитать изображение (PNG / JPG / WebP / GIF / BMP)",
-			islandBgTooLarge: "Изображение слишком большое (макс. 20 МБ)",
+			islandBgTooLarge: "Изображение слишком большое (макс. 40 МБ)",
 			islandBgFit: "Режим масштаба",
 			islandBgFitHint: "Заполнение заполняет весь остров; Вписать сохраняет всё изображение со стеклом вокруг.",
 			islandBgFitCover: "Заполнить (кадрировать)",
@@ -5227,13 +5234,14 @@
 			islandMaterialCustomColor: "自定义背景颜色",
 			islandMaterialCustomColorHint: "自定义背景算法会从该颜色派生出流光/极光背景。",
 			islandBgImage: "自定义壁纸",
-			islandBgImageHint: "选一张图片作为灵动岛背景；软件内与桌面岛共用，按等比缩放与裁切中心绘制。",
+			islandBgImageHint: "选一张图片或动态壁纸（GIF / 动态 WebP / MP4 / WebM）作为灵动岛背景；软件内与桌面岛共用，按等比缩放与裁切中心绘制。",
+			islandBgVideo: "动态视频",
 			islandBgChoose: "选择图片…",
 			islandBgReplace: "更换图片…",
 			islandBgClear: "清除",
 			islandBgUploading: "上传中…",
 			islandBgInvalid: "无法读取这张图片（支持 PNG / JPG / WebP / GIF / BMP）",
-			islandBgTooLarge: "图片太大（上限 20 MB）",
+			islandBgTooLarge: "图片太大（上限 40 MB）",
 			islandBgFit: "缩放方式",
 			islandBgFitHint: "填充裁切铺满整块岛；完整适应保留整张图，四周透出玻璃底色。",
 			islandBgFitCover: "填充裁切",
@@ -5958,13 +5966,14 @@
 			islandMaterialCustomColor: "Custom background color",
 			islandMaterialCustomColorHint: "The custom background algorithm derives an aurora/glow background from this color.",
 			islandBgImage: "Custom wallpaper",
-			islandBgImageHint: "Pick an image as the island background, shared by the in-app and desktop islands and drawn with proportional cover/contain and a crop anchor.",
+			islandBgImageHint: "Pick an image or dynamic wallpaper (GIF / animated WebP / MP4 / WebM) as the island background, shared by the in-app and desktop islands and drawn with proportional cover/contain and a crop anchor.",
+			islandBgVideo: "Video",
 			islandBgChoose: "Choose image…",
 			islandBgReplace: "Replace image…",
 			islandBgClear: "Clear",
 			islandBgUploading: "Uploading…",
 			islandBgInvalid: "Could not read this image (PNG / JPG / WebP / GIF / BMP)",
-			islandBgTooLarge: "Image is too large (20 MB max)",
+			islandBgTooLarge: "Image is too large (40 MB max)",
 			islandBgFit: "Scale mode",
 			islandBgFitHint: "Cover fills the whole island; Contain keeps the full image with glass around it.",
 			islandBgFitCover: "Cover",
@@ -17241,7 +17250,8 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 	background: var(--island-glass-strong, rgba(18, 22, 31, 0.86));
 }
 
-.lg-island-liquid-host > .lg-island-custom-image {
+.lg-island-liquid-host > .lg-island-custom-image,
+.lg-island-liquid-host > .lg-island-custom-video {
 	position: absolute;
 	left: 0;
 	top: 0;
@@ -17252,6 +17262,11 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 	pointer-events: none;
 	user-select: none;
 	transition: opacity 0.18s ease;
+}
+
+.lg-island-liquid-host > .lg-island-custom-video {
+	object-fit: fill;
+	background: transparent;
 }
 
 .lg-island-liquid-host > .lg-island-custom-dim {
@@ -17269,7 +17284,16 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 }
 
 .lg-island-liquid-host:not(.lg-island-liquid-host--custom) > .lg-island-custom-image,
+.lg-island-liquid-host:not(.lg-island-liquid-host--custom) > .lg-island-custom-video,
 .lg-island-liquid-host:not(.lg-island-liquid-host--custom) > .lg-island-custom-dim {
+	display: none !important;
+}
+
+.lg-island-liquid-host--media-video > .lg-island-custom-image {
+	display: none !important;
+}
+
+.lg-island-liquid-host:not(.lg-island-liquid-host--media-video) > .lg-island-custom-video {
 	display: none !important;
 }
 
@@ -17361,7 +17385,8 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 	cursor: grabbing;
 }
 
-.lg-island-bg-crop-image img {
+.lg-island-bg-crop-image img,
+.lg-island-bg-crop-image video {
 	display: block;
 	max-width: 100%;
 	max-height: min(56vh, 420px);
@@ -17574,6 +17599,7 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 				timers: [],
 				onVis: null,
 				img: null,
+				video: null,
 				dim: null,
 				bgReady: false,
 				customActive: false,
@@ -17603,14 +17629,36 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 				}
 			};
 			const isCustomActive = () => Boolean(viewRef.current.material && viewRef.current.material.backgroundActive);
+			const isCustomVideo = () => {
+				const mat = viewRef.current.material;
+				return Boolean(mat && mat.background && mat.background.kind === "video");
+			};
 			const syncPause = () => {
 				const st = stateRef.current;
-				if (!st.renderer || typeof st.renderer.setPaused !== "function") return;
-				try {
-					st.renderer.setPaused("custom-bg", isCustomActive());
-					st.renderer.setPaused("hidden", typeof document !== "undefined" && document.visibilityState === "hidden");
-				} catch (error) {
-					/* optional */
+				const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+				if (st.renderer && typeof st.renderer.setPaused === "function") {
+					try {
+						st.renderer.setPaused("custom-bg", isCustomActive());
+						st.renderer.setPaused("hidden", hidden);
+					} catch (error) {
+						/* optional */
+					}
+				}
+				// 动态视频壁纸: 仅在自定义壁纸为视频、页面可见且已就绪时播放, 其余情况暂停省电
+				const video = st.video;
+				if (video) {
+					try {
+						if (isCustomActive() && isCustomVideo() && !hidden && st.bgReady && video.src) {
+							if (video.paused) {
+								const playing = video.play();
+								if (playing && typeof playing.catch === "function") playing.catch(() => {});
+							}
+						} else if (!video.paused) {
+							video.pause();
+						}
+					} catch (error) {
+						/* optional */
+					}
 				}
 			};
 			const syncLiquidOn = () => {
@@ -17621,26 +17669,27 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 				const on = Boolean(st.liquidOn || (isCustomActive() && st.bgReady));
 				if (root.classList) root.classList.toggle("lg-island-liquid-on", on);
 			};
-			// 自定义壁纸: 把图片按等比缩放 + 裁切中心铺进 host, 并叠一层可按压暗
+			// 自定义壁纸: 把图片/视频按等比缩放 + 裁切中心铺进 host, 并叠一层可按压暗
 			const layoutCustom = () => {
 				const st = stateRef.current;
 				const host = hostRef.current;
-				if (!host || !st.img) return;
+				const video = isCustomVideo() ? st.video : null;
+				const media = video || st.img;
+				if (!host || !media) return;
 				const view = viewRef.current;
 				const mat = view.material || {};
 				const bg = mat.background || {};
 				const w = host.clientWidth || host.offsetWidth || 0;
 				const h = host.clientHeight || host.offsetHeight || 0;
 				if (!w || !h) return;
-				const iw = st.img.naturalWidth || Number(bg.width) || 0;
-				const ih = st.img.naturalHeight || Number(bg.height) || 0;
+				const iw = video ? video.videoWidth || Number(bg.width) || 0 : st.img.naturalWidth || Number(bg.width) || 0;
+				const ih = video ? video.videoHeight || Number(bg.height) || 0 : st.img.naturalHeight || Number(bg.height) || 0;
 				if (!iw || !ih) return;
 				const rect = islandWallpaperRects(iw, ih, w, h, bg.fit, bg.anchorX, bg.anchorY, bg.zoom);
-				const img = st.img;
-				img.style.left = rect.x.toFixed(2) + "px";
-				img.style.top = rect.y.toFixed(2) + "px";
-				img.style.width = rect.w.toFixed(2) + "px";
-				img.style.height = rect.h.toFixed(2) + "px";
+				media.style.left = rect.x.toFixed(2) + "px";
+				media.style.top = rect.y.toFixed(2) + "px";
+				media.style.width = rect.w.toFixed(2) + "px";
+				media.style.height = rect.h.toFixed(2) + "px";
 				if (st.dim) {
 					st.dim.style.left = rect.x.toFixed(2) + "px";
 					st.dim.style.top = rect.y.toFixed(2) + "px";
@@ -17669,8 +17718,9 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 				if (!root) return;
 				const view = viewRef.current;
 				const custom = isCustomActive() ? " lg-island-liquid-host--custom" : "";
+				const mediaClass = isCustomActive() && isCustomVideo() ? " lg-island-liquid-host--media-video" : "";
 				const setPart = (part) => {
-					host.className = "lg-island-liquid-host lg-island-liquid-host--" + part + custom;
+					host.className = "lg-island-liquid-host lg-island-liquid-host--" + part + custom + mediaClass;
 				};
 				const attach = (parent, part) => {
 					setPart(part);
@@ -17716,10 +17766,24 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 				bgImg.decoding = "async";
 				bgImg.style.opacity = "0";
 				host.appendChild(bgImg);
+				// 动态壁纸视频层 (MP4 / WebM): 静音循环自动播放, 与图片层按 kind 切换显示
+				const bgVideo = document.createElement("video");
+				bgVideo.className = "lg-island-custom-video";
+				bgVideo.muted = true;
+				bgVideo.defaultMuted = true;
+				bgVideo.loop = true;
+				bgVideo.autoplay = true;
+				bgVideo.playsInline = true;
+				bgVideo.setAttribute("muted", "");
+				bgVideo.setAttribute("playsinline", "");
+				bgVideo.preload = "auto";
+				bgVideo.style.opacity = "0";
+				host.appendChild(bgVideo);
 				const bgDim = document.createElement("span");
 				bgDim.className = "lg-island-custom-dim";
 				host.appendChild(bgDim);
 				st.img = bgImg;
+				st.video = bgVideo;
 				st.dim = bgDim;
 				const source = document.createElement("canvas");
 				source.width = 512;
@@ -17817,6 +17881,16 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 					}
 					hostRef.current = null;
 					st.img = null;
+					if (st.video) {
+						try {
+							st.video.pause();
+							st.video.removeAttribute("src");
+							st.video.load();
+						} catch (error) {
+							/* ignore */
+						}
+					}
+					st.video = null;
 					st.dim = null;
 					const root = document.querySelector(".lg-island-root");
 					if (root && root.classList) root.classList.remove("lg-island-liquid-on");
@@ -17833,43 +17907,95 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 				syncLiquidOn();
 			}, [materialKey]);
 
-			// 自定义壁纸图片加载: 仅当材质模式为 custom 且存在已上传图片时请求
+			// 自定义壁纸图片/视频加载: 仅当材质模式为 custom 且存在已上传文件时请求
 			// /liquid-glass/island/background/image (软件内走 DSH 路由, 桌面岛走回环).
 			const bgMeta = (material && material.background) || {};
 			const customBgActive = Boolean(material && material.backgroundActive);
 			const customBgRev = customBgActive ? String(bgMeta.rev || "") : "";
+			const customBgKind = customBgActive ? (bgMeta.kind === "video" ? "video" : "image") : "";
 			useEffect(() => {
 				const st = stateRef.current;
 				const host = hostRef.current;
 				if (!host) return undefined;
+				const isVideo = customBgKind === "video";
 				st.customActive = customBgActive;
-				if (host.classList) host.classList.toggle("lg-island-liquid-host--custom", customBgActive);
+				if (host.classList) {
+					host.classList.toggle("lg-island-liquid-host--custom", customBgActive);
+					host.classList.toggle("lg-island-liquid-host--media-video", Boolean(customBgActive && isVideo));
+				}
+				const media = isVideo ? st.video : st.img;
+				const other = isVideo ? st.img : st.video;
+				if (other) {
+					other.style.opacity = "0";
+					if (other.tagName === "VIDEO" && !other.paused) {
+						try {
+							other.pause();
+						} catch (error) {
+							/* ignore */
+						}
+					}
+				}
 				syncPause();
-				if (!customBgActive || !st.img) {
+				if (!customBgActive || !media) {
 					st.bgReady = false;
-					if (st.img) st.img.style.opacity = "0";
+					if (media) media.style.opacity = "0";
+					syncPause();
 					syncLiquidOn();
 					return undefined;
 				}
 				st.bgReady = false;
-				st.img.style.opacity = "0";
+				media.style.opacity = "0";
 				syncLiquidOn();
-				const img = st.img;
 				const url = islandBackgroundImageUrl(bgMeta);
 				let cancelled = false;
-				const onLoad = () => {
+				const onReady = () => {
 					if (cancelled || st.disposed) return;
 					st.bgReady = true;
-					img.style.opacity = "1";
+					media.style.opacity = "1";
 					layoutCustom();
 					syncLiquidOn();
+					syncPause();
 				};
 				const onError = () => {
 					if (cancelled || st.disposed) return;
 					st.bgReady = false;
-					img.style.opacity = "0";
+					media.style.opacity = "0";
 					syncLiquidOn();
 				};
+				if (isVideo) {
+					const video = media;
+					video.muted = true;
+					video.loop = true;
+					video.playsInline = true;
+					const onVideoReady = () => {
+						if (cancelled || st.disposed) return;
+						if (!video.videoWidth || !video.videoHeight) return;
+						onReady();
+					};
+					video.addEventListener("loadeddata", onVideoReady);
+					video.addEventListener("canplay", onVideoReady);
+					video.addEventListener("error", onError);
+					video.src = url;
+					try {
+						video.load();
+					} catch (error) {
+						/* ignore */
+					}
+					if (video.readyState >= 2 && video.videoWidth > 0) onVideoReady();
+					return () => {
+						cancelled = true;
+						video.removeEventListener("loadeddata", onVideoReady);
+						video.removeEventListener("canplay", onVideoReady);
+						video.removeEventListener("error", onError);
+						try {
+							video.pause();
+						} catch (error) {
+							/* ignore */
+						}
+					};
+				}
+				const img = media;
+				const onLoad = () => onReady();
 				img.addEventListener("load", onLoad);
 				img.addEventListener("error", onError);
 				img.src = url;
@@ -17879,7 +18005,7 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 					img.removeEventListener("load", onLoad);
 					img.removeEventListener("error", onError);
 				};
-			}, [customBgActive, customBgRev]);
+			}, [customBgActive, customBgRev, customBgKind]);
 
 			useEffect(() => {
 				placeHost();
@@ -19992,6 +20118,7 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 				name: typeof bgRaw.name === "string" ? bgRaw.name.slice(0, 160) : "",
 				width: Math.round(number(bgRaw.width, 0, 0, 20000)),
 				height: Math.round(number(bgRaw.height, 0, 0, 20000)),
+				kind: bgRaw.kind === "video" ? "video" : "image",
 				fit: bgRaw.fit === "contain" ? "contain" : "cover",
 				dim: number(bgRaw.dim, 45, 0, 90),
 				zoom: number(bgRaw.zoom, 1, 1, 4),
@@ -20045,7 +20172,11 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 		}
 
 		function islandBackgroundDefaults() {
-			return { present: false, rev: "", name: "", width: 0, height: 0, fit: "cover", dim: 45, zoom: 1, anchorX: 0.5, anchorY: 0.5 };
+			return { present: false, rev: "", name: "", width: 0, height: 0, kind: "image", fit: "cover", dim: 45, zoom: 1, anchorX: 0.5, anchorY: 0.5 };
+		}
+
+		function islandBackgroundIsVideo(background) {
+			return Boolean(background && background.kind === "video");
 		}
 
 		function islandBackgroundImageUrl(background) {
@@ -20146,7 +20277,16 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 								onPointerCancel: endDrag,
 								onWheel
 							},
-							h("img", { src: islandBackgroundImageUrl(bg), alt: "", draggable: false }),
+							islandBackgroundIsVideo(bg)
+								? h("video", {
+										src: islandBackgroundImageUrl(bg),
+										muted: true,
+										loop: true,
+										autoPlay: true,
+										playsInline: true,
+										preload: "metadata"
+									})
+								: h("img", { src: islandBackgroundImageUrl(bg), alt: "", draggable: false }),
 							h("span", { className: "lg-island-bg-frame lg-island-bg-frame--collapsed", style: frameStyle(collapsedView) }),
 							h("span", { className: "lg-island-bg-frame lg-island-bg-frame--expanded", style: frameStyle(expandedView) }),
 							h("span", { className: "lg-island-bg-zoom-badge" }, "×" + zoom.toFixed(2))
@@ -20201,11 +20341,14 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 			const handleFile = (event) => {
 				const file = event.target.files && event.target.files[0];
 				if (!file) return;
-				if (!/^image\//i.test(String(file.type || ""))) {
+				const type = String(file.type || "");
+				const isVideo = /^video\/(mp4|webm)$/i.test(type);
+				const isImage = /^image\/(png|jpeg|jpg|webp|gif|bmp)$/i.test(type);
+				if (!isVideo && !isImage) {
 					setError(t("islandBgInvalid"));
 					return;
 				}
-				if (file.size > 20 * 1024 * 1024) {
+				if (file.size > 40 * 1024 * 1024) {
 					setError(t("islandBgTooLarge"));
 					return;
 				}
@@ -20218,14 +20361,11 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 				};
 				reader.onload = () => {
 					const dataUrl = String(reader.result || "");
-					const probe = new Image();
-					probe.onload = () => {
-						const width = probe.naturalWidth || probe.width || 0;
-						const height = probe.naturalHeight || probe.height || 0;
+					const finish = (width, height) => {
 						fetch(API + "/island/tools/background", {
 							method: "POST",
 							headers: { "content-type": "application/json" },
-							body: JSON.stringify({ op: "set", dataUrl, name: file.name || "wallpaper", width, height })
+							body: JSON.stringify({ op: "set", dataUrl, name: file.name || "wallpaper", width, height, kind: isVideo ? "video" : "image" })
 						})
 							.then((res) => res.json())
 							.then((data) => {
@@ -20238,13 +20378,28 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 										rev: String(data.rev || ""),
 										name: String(data.name || file.name || ""),
 										width: Number(data.width) || width,
-										height: Number(data.height) || height
+										height: Number(data.height) || height,
+										kind: data.kind === "video" || isVideo ? "video" : "image"
 									}
 								});
 							})
 							.catch((err) => setError(String((err && err.message) || err)))
 							.then(() => setBusy(false), () => setBusy(false));
 					};
+					if (isVideo) {
+						const probe = document.createElement("video");
+						probe.preload = "metadata";
+						probe.muted = true;
+						probe.onloadedmetadata = () => finish(probe.videoWidth || 0, probe.videoHeight || 0);
+						probe.onerror = () => {
+							setBusy(false);
+							setError(t("islandBgInvalid"));
+						};
+						probe.src = dataUrl;
+						return;
+					}
+					const probe = new Image();
+					probe.onload = () => finish(probe.naturalWidth || probe.width || 0, probe.naturalHeight || probe.height || 0);
 					probe.onerror = () => {
 						setBusy(false);
 						setError(t("islandBgInvalid"));
@@ -20276,7 +20431,7 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 						{ className: "lg-island-bg-actions" },
 						h("input", {
 							type: "file",
-							accept: "image/png,image/jpeg,image/webp,image/gif,image/bmp",
+							accept: "image/png,image/jpeg,image/webp,image/gif,image/bmp,video/mp4,video/webm",
 							ref: fileRef,
 							style: { display: "none" },
 							onChange: handleFile
@@ -20297,7 +20452,7 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 					h(
 						"p",
 						{ key: "meta", className: "lg-group-hint lg-island-bg-meta" },
-						(background.name || "image") + (background.width && background.height ? " · " + background.width + "×" + background.height : "")
+						(background.name || "image") + (background.width && background.height ? " · " + background.width + "×" + background.height : "") + (islandBackgroundIsVideo(background) ? " · " + t("islandBgVideo") : "")
 					)
 				);
 				rows.push(

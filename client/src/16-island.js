@@ -2086,6 +2086,7 @@
 				name: typeof bgRaw.name === "string" ? bgRaw.name.slice(0, 160) : "",
 				width: Math.round(number(bgRaw.width, 0, 0, 20000)),
 				height: Math.round(number(bgRaw.height, 0, 0, 20000)),
+				kind: bgRaw.kind === "video" ? "video" : "image",
 				fit: bgRaw.fit === "contain" ? "contain" : "cover",
 				dim: number(bgRaw.dim, 45, 0, 90),
 				zoom: number(bgRaw.zoom, 1, 1, 4),
@@ -2139,7 +2140,11 @@
 		}
 
 		function islandBackgroundDefaults() {
-			return { present: false, rev: "", name: "", width: 0, height: 0, fit: "cover", dim: 45, zoom: 1, anchorX: 0.5, anchorY: 0.5 };
+			return { present: false, rev: "", name: "", width: 0, height: 0, kind: "image", fit: "cover", dim: 45, zoom: 1, anchorX: 0.5, anchorY: 0.5 };
+		}
+
+		function islandBackgroundIsVideo(background) {
+			return Boolean(background && background.kind === "video");
 		}
 
 		function islandBackgroundImageUrl(background) {
@@ -2240,7 +2245,16 @@
 								onPointerCancel: endDrag,
 								onWheel
 							},
-							h("img", { src: islandBackgroundImageUrl(bg), alt: "", draggable: false }),
+							islandBackgroundIsVideo(bg)
+								? h("video", {
+										src: islandBackgroundImageUrl(bg),
+										muted: true,
+										loop: true,
+										autoPlay: true,
+										playsInline: true,
+										preload: "metadata"
+									})
+								: h("img", { src: islandBackgroundImageUrl(bg), alt: "", draggable: false }),
 							h("span", { className: "lg-island-bg-frame lg-island-bg-frame--collapsed", style: frameStyle(collapsedView) }),
 							h("span", { className: "lg-island-bg-frame lg-island-bg-frame--expanded", style: frameStyle(expandedView) }),
 							h("span", { className: "lg-island-bg-zoom-badge" }, "×" + zoom.toFixed(2))
@@ -2295,11 +2309,14 @@
 			const handleFile = (event) => {
 				const file = event.target.files && event.target.files[0];
 				if (!file) return;
-				if (!/^image\//i.test(String(file.type || ""))) {
+				const type = String(file.type || "");
+				const isVideo = /^video\/(mp4|webm)$/i.test(type);
+				const isImage = /^image\/(png|jpeg|jpg|webp|gif|bmp)$/i.test(type);
+				if (!isVideo && !isImage) {
 					setError(t("islandBgInvalid"));
 					return;
 				}
-				if (file.size > 20 * 1024 * 1024) {
+				if (file.size > 40 * 1024 * 1024) {
 					setError(t("islandBgTooLarge"));
 					return;
 				}
@@ -2312,14 +2329,11 @@
 				};
 				reader.onload = () => {
 					const dataUrl = String(reader.result || "");
-					const probe = new Image();
-					probe.onload = () => {
-						const width = probe.naturalWidth || probe.width || 0;
-						const height = probe.naturalHeight || probe.height || 0;
+					const finish = (width, height) => {
 						fetch(API + "/island/tools/background", {
 							method: "POST",
 							headers: { "content-type": "application/json" },
-							body: JSON.stringify({ op: "set", dataUrl, name: file.name || "wallpaper", width, height })
+							body: JSON.stringify({ op: "set", dataUrl, name: file.name || "wallpaper", width, height, kind: isVideo ? "video" : "image" })
 						})
 							.then((res) => res.json())
 							.then((data) => {
@@ -2332,13 +2346,28 @@
 										rev: String(data.rev || ""),
 										name: String(data.name || file.name || ""),
 										width: Number(data.width) || width,
-										height: Number(data.height) || height
+										height: Number(data.height) || height,
+										kind: data.kind === "video" || isVideo ? "video" : "image"
 									}
 								});
 							})
 							.catch((err) => setError(String((err && err.message) || err)))
 							.then(() => setBusy(false), () => setBusy(false));
 					};
+					if (isVideo) {
+						const probe = document.createElement("video");
+						probe.preload = "metadata";
+						probe.muted = true;
+						probe.onloadedmetadata = () => finish(probe.videoWidth || 0, probe.videoHeight || 0);
+						probe.onerror = () => {
+							setBusy(false);
+							setError(t("islandBgInvalid"));
+						};
+						probe.src = dataUrl;
+						return;
+					}
+					const probe = new Image();
+					probe.onload = () => finish(probe.naturalWidth || probe.width || 0, probe.naturalHeight || probe.height || 0);
 					probe.onerror = () => {
 						setBusy(false);
 						setError(t("islandBgInvalid"));
@@ -2370,7 +2399,7 @@
 						{ className: "lg-island-bg-actions" },
 						h("input", {
 							type: "file",
-							accept: "image/png,image/jpeg,image/webp,image/gif,image/bmp",
+							accept: "image/png,image/jpeg,image/webp,image/gif,image/bmp,video/mp4,video/webm",
 							ref: fileRef,
 							style: { display: "none" },
 							onChange: handleFile
@@ -2391,7 +2420,7 @@
 					h(
 						"p",
 						{ key: "meta", className: "lg-group-hint lg-island-bg-meta" },
-						(background.name || "image") + (background.width && background.height ? " · " + background.width + "×" + background.height : "")
+						(background.name || "image") + (background.width && background.height ? " · " + background.width + "×" + background.height : "") + (islandBackgroundIsVideo(background) ? " · " + t("islandBgVideo") : "")
 					)
 				);
 				rows.push(
