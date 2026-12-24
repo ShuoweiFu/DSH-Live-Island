@@ -362,14 +362,19 @@
 										),
 										materialValue.mode === "custom"
 											? h(
-													Row,
-													{ label: t("islandMaterialCustomColor"), hint: t("islandMaterialCustomColorHint") },
-													h("input", {
-														type: "color",
-														className: "lg-material-color",
-														value: /^#[0-9a-f]{6}$/i.test(materialValue.customColor || "") ? materialValue.customColor : "#4c6fff",
-														onChange: (event) => updateMaterial({ customColor: event.target.value })
-													})
+													Fragment,
+													{ key: "island-custom-bg" },
+													h(
+														Row,
+														{ label: t("islandMaterialCustomColor"), hint: t("islandMaterialCustomColorHint") },
+														h("input", {
+															type: "color",
+															className: "lg-material-color",
+															value: /^#[0-9a-f]{6}$/i.test(materialValue.customColor || "") ? materialValue.customColor : "#4c6fff",
+															onChange: (event) => updateMaterial({ customColor: event.target.value })
+														})
+													),
+													h(IslandWallpaperControls, { t, material: materialValue, updateMaterial })
 												)
 											: null,
 										h(Slider, {

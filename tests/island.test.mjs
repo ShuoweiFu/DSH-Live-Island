@@ -21,6 +21,7 @@ import {
   normalizePricing,
 } from '../host/island.js';
 import { createPerfSampler, findLhmDir, normalizeHardware } from '../host/island-perf.js';
+import { backgroundImage, clearBackground, readBackgroundMeta, saveBackground } from '../host/island-background.js';
 
 const NOW = 1_800_000_000_000;
 
@@ -289,6 +290,41 @@ test('usage store prices cache hits, misses and output separately', async (t) =>
   assert.equal(snapshot.today.currency, 'USD');
 });
 
+test('island custom wallpaper store validates, persists and clears data URLs', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'island-bg-'));
+  const previous = process.env.DSH_ISLAND_BACKGROUND_PATH;
+  process.env.DSH_ISLAND_BACKGROUND_PATH = join(dir, 'island-background.json');
+  t.after(async () => {
+    clearBackground();
+    if (previous === undefined) delete process.env.DSH_ISLAND_BACKGROUND_PATH;
+    else process.env.DSH_ISLAND_BACKGROUND_PATH = previous;
+    await rm(dir, { recursive: true, force: true });
+  });
+  assert.deepEqual(readBackgroundMeta(), { present: false, rev: '', name: '', width: 0, height: 0 });
+  assert.equal(backgroundImage(), null);
+  assert.throws(() => saveBackground({ dataUrl: 'data:text/plain;base64,aGVsbG8=' }), /unsupported image/);
+  assert.throws(() => saveBackground({ dataUrl: 'data:image/png;base64,AAAA', width: 10, height: 10 }), /empty image/);
+
+  // Minimal 1x1 PNG bytes.
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const meta = saveBackground({ dataUrl: 'data:image/png;base64,' + png, name: 'wall.png', width: 1920, height: 1080 });
+  assert.equal(meta.present, true);
+  assert.ok(meta.rev);
+  assert.equal(meta.name, 'wall.png');
+  assert.equal(meta.width, 1920);
+  assert.equal(meta.height, 1080);
+  assert.deepEqual(readBackgroundMeta(), meta);
+  const img = backgroundImage();
+  assert.equal(img.mime, 'image/png');
+  assert.ok(img.buffer.length > 10);
+  assert.equal(img.rev, meta.rev);
+
+  const cleared = clearBackground();
+  assert.equal(cleared.present, false);
+  assert.equal(readBackgroundMeta().present, false);
+  assert.equal(backgroundImage(), null);
+});
+
 test('mountIsland serves state, health, capabilities, config and jump', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'island-mount-'));
   t.after(async () => rm(dir, { recursive: true, force: true }));
@@ -317,6 +353,9 @@ test('mountIsland serves state, health, capabilities, config and jump', async (t
 
   assert.ok(routes.has('/liquid-glass/island/state'));
   assert.ok(routes.has('/liquid-glass/island/health'));
+  assert.ok(routes.has('/liquid-glass/island/tools/background'));
+  assert.ok(routes.has('/liquid-glass/island/background'));
+  assert.ok(routes.has('/liquid-glass/island/background/image'));
   assert.ok(handlers.has('session/event'));
 
   const session = { header: { id: 'sess-1', createdAt: NOW - 5000, cwd: 'D:/work/demo' }, seq: 1 };

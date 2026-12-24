@@ -41,7 +41,10 @@
 				brightness: 1.02,
 				highlight: 0.5,
 				grain: 0.18,
-				customColor: "#4c6fff"
+				customColor: "#4c6fff",
+				// 自定义壁纸: 图片本体存在宿主 ~/.dsh/island-background.json,
+				// 这里只保存版本与等比裁切几何 (与 Python 版 background_rects 一致).
+				background: { present: false, rev: "", name: "", width: 0, height: 0, fit: "cover", dim: 45, zoom: 1, anchorX: 0.5, anchorY: 0.5 }
 			},
 			islandLayout: { position: "center", size: 1, animation: "full" }
 		});
@@ -64,6 +67,20 @@
 			const pluginsRaw = s.islandPlugins && typeof s.islandPlugins === "object" ? s.islandPlugins : {};
 			const plugins = {};
 			for (const id of Object.keys(d.islandPlugins)) plugins[id] = pluginsRaw[id] === true;
+			const bgRaw = material.background && typeof material.background === "object" ? material.background : {};
+			const bgRev = typeof bgRaw.rev === "string" ? bgRaw.rev.slice(0, 64) : "";
+			const background = {
+				present: bgRaw.present === true && Boolean(bgRev),
+				rev: bgRev,
+				name: typeof bgRaw.name === "string" ? bgRaw.name.slice(0, 160) : "",
+				width: Math.round(num(bgRaw.width, 0, 0, 20000)),
+				height: Math.round(num(bgRaw.height, 0, 0, 20000)),
+				fit: bgRaw.fit === "contain" ? "contain" : "cover",
+				dim: Math.round(num(bgRaw.dim, 45, 0, 90)),
+				zoom: Math.round(num(bgRaw.zoom, 1, 1, 4) * 100) / 100,
+				anchorX: num(bgRaw.anchorX, 0.5, 0, 1),
+				anchorY: num(bgRaw.anchorY, 0.5, 0, 1)
+			};
 			return {
 				...s,
 				module: typeof s.module === "string" ? s.module : d.module,
@@ -88,7 +105,8 @@
 					brightness: num(material.brightness, d.islandMaterial.brightness, 0.75, 1.5),
 					highlight: num(material.highlight, d.islandMaterial.highlight, 0, 1),
 					grain: num(material.grain, d.islandMaterial.grain, 0, 0.6),
-					customColor: /^#[0-9a-f]{6}$/i.test(String(material.customColor || "")) ? String(material.customColor) : d.islandMaterial.customColor
+					customColor: /^#[0-9a-f]{6}$/i.test(String(material.customColor || "")) ? String(material.customColor) : d.islandMaterial.customColor,
+					background
 				},
 				islandLayout: {
 					position: ["center", "left", "right"].includes(layout.position) ? layout.position : "center",

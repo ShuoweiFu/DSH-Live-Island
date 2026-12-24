@@ -1989,6 +1989,77 @@
 			].join(", ");
 		}
 
+		/**
+		 * 自定义壁纸的等比缩放 + 裁切几何, 移植自 DynamicIsland/settings.py 的
+		 * background_rects(): 填充裁切(cover)铺满视口, 完整适应(contain)整图缩进;
+		 * anchor 是原图归一化裁切中心, zoom 在等比缩放基础上再放大 (1..4).
+		 * 返回源矩形(原图像素)与目标矩形(视口像素); 窗口尺寸变化时可见范围围绕
+		 * 同一裁切中心扩大/收缩, 贴边夹取绝不露出图外.
+		 */
+		function islandWallpaperRects(imgW, imgH, viewW, viewH, fit, anchorX, anchorY, zoom) {
+			const iw = Math.max(1, Math.round(Number(imgW) || 1));
+			const ih = Math.max(1, Math.round(Number(imgH) || 1));
+			const vw = Math.max(1, Number(viewW) || 1);
+			const vh = Math.max(1, Number(viewH) || 1);
+			const axis = (value, fallback) => {
+				const n = Number(value);
+				return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : fallback;
+			};
+			const u = axis(anchorX, 0.5);
+			const v = axis(anchorY, 0.5);
+			const zNumber = Number(zoom);
+			const z = Number.isFinite(zNumber) ? Math.max(1, Math.min(4, zNumber)) : 1;
+			let scale = fit === "contain" ? Math.min(vw / iw, vh / ih) : Math.max(vw / iw, vh / ih);
+			scale = Math.max(scale * z, 1e-9);
+			const sw = Math.min(iw, vw / scale);
+			const sh = Math.min(ih, vh / scale);
+			const sx = Math.max(0, Math.min(iw - sw, u * iw - sw / 2));
+			const sy = Math.max(0, Math.min(ih - sh, v * ih - sh / 2));
+			return {
+				sx,
+				sy,
+				sw,
+				sh,
+				x: (vw - sw * scale) / 2,
+				y: (vh - sh * scale) / 2,
+				w: sw * scale,
+				h: sh * scale
+			};
+		}
+
+		/**
+		 * 自定义壁纸模式下, 展开态的宽高按壁纸宽高比来定 (消息: 可以根据壁纸的
+		 * 宽高来定义展开的宽高): 尽量在 640×666 的桌面窗口安全范围内保持原比例,
+		 * 返回 { width, totalHeight, panelHeight } (totalHeight 含 46px 顶栏).
+		 */
+		function islandWallpaperExpandedSize(background) {
+			const iw = Number(background && background.width) || 0;
+			const ih = Number(background && background.height) || 0;
+			if (!(iw > 0) || !(ih > 0)) return null;
+			const aspect = iw / ih;
+			const maxW = 640;
+			const maxH = 666;
+			const minW = 360;
+			const minH = 360;
+			let width = maxW;
+			let total = width / aspect;
+			if (total > maxH) {
+				total = maxH;
+				width = total * aspect;
+			}
+			if (width < minW) {
+				width = minW;
+				total = Math.min(maxH, width / aspect);
+			}
+			if (total < minH) {
+				total = minH;
+				width = Math.min(maxW, total * aspect);
+			}
+			width = Math.max(minW, Math.min(maxW, Math.round(width)));
+			total = Math.max(minH, Math.min(maxH, Math.round(total)));
+			return { width, totalHeight: total, panelHeight: Math.max(220, total - 46) };
+		}
+
 		function islandMaterialConfig(settings) {
 			const raw = settings && settings.islandMaterial && typeof settings.islandMaterial === "object" ? settings.islandMaterial : {};
 			const number = (value, fallback, min, max) => {
@@ -2007,6 +2078,22 @@
 			const grain = number(raw.grain, ISLAND_MATERIAL_DEFAULT.grain, 0, 0.6);
 			const customColor = /^#[0-9a-f]{6}$/i.test(String(raw.customColor || "")) ? String(raw.customColor) : "#4c6fff";
 			const customBg = islandCustomBackground(customColor);
+			const bgRaw = raw.background && typeof raw.background === "object" ? raw.background : {};
+			const bgRev = typeof bgRaw.rev === "string" ? bgRaw.rev.slice(0, 64) : "";
+			const background = {
+				present: bgRaw.present === true && Boolean(bgRev),
+				rev: bgRev,
+				name: typeof bgRaw.name === "string" ? bgRaw.name.slice(0, 160) : "",
+				width: Math.round(number(bgRaw.width, 0, 0, 20000)),
+				height: Math.round(number(bgRaw.height, 0, 0, 20000)),
+				fit: bgRaw.fit === "contain" ? "contain" : "cover",
+				dim: number(bgRaw.dim, 45, 0, 90),
+				zoom: number(bgRaw.zoom, 1, 1, 4),
+				anchorX: number(bgRaw.anchorX, 0.5, 0, 1),
+				anchorY: number(bgRaw.anchorY, 0.5, 0, 1)
+			};
+			const backgroundActive = mode === "custom" && background.present;
+			const expandedSize = backgroundActive ? islandWallpaperExpandedSize(background) : null;
 			// Encode the grain into the SVG itself: one static texture, no extra
 			// pseudo-element and no runtime canvas. The alpha is the slider value,
 			// so 0 really means "no frost".
@@ -2016,6 +2103,23 @@
 				"<feColorMatrix type='saturate' values='0'/>" +
 				"<feComponentTransfer><feFuncA type='linear' slope='" + grain.toFixed(3) + "' intercept='0'/></feComponentTransfer>" +
 				"</filter><rect width='100%' height='100%' filter='url(#n)'/></svg>";
+			const vars = {
+				"--island-custom-bg": customBg,
+				"--island-glass-pct": (opacity * 100).toFixed(1) + "%",
+				"--island-glass-strong-pct": (strongOpacity * 100).toFixed(1) + "%",
+				"--island-material-blur": blur + "px",
+				"--island-material-saturation": saturation.toFixed(2),
+				"--island-material-brightness": brightness.toFixed(2),
+				"--island-material-highlight": highlight.toFixed(2),
+				"--island-material-grain": grain.toFixed(3),
+				"--island-hi": "rgba(255,255,255," + (0.16 + highlight * 0.42).toFixed(3) + ")",
+				"--island-hi-soft": "rgba(255,255,255," + (0.03 + highlight * 0.13).toFixed(3) + ")",
+				"--island-noise": "url(\"data:image/svg+xml," + encodeURIComponent(noiseSvg) + "\")"
+			};
+			if (expandedSize) {
+				vars["--island-expanded-w"] = expandedSize.width + "px";
+				vars["--island-panel-max-h"] = expandedSize.panelHeight + "px";
+			}
 			return {
 				mode,
 				requestedMode: requested,
@@ -2027,20 +2131,333 @@
 				highlight,
 				grain,
 				customColor,
-				vars: {
-					"--island-custom-bg": customBg,
-					"--island-glass-pct": (opacity * 100).toFixed(1) + "%",
-					"--island-glass-strong-pct": (strongOpacity * 100).toFixed(1) + "%",
-					"--island-material-blur": blur + "px",
-					"--island-material-saturation": saturation.toFixed(2),
-					"--island-material-brightness": brightness.toFixed(2),
-					"--island-material-highlight": highlight.toFixed(2),
-					"--island-material-grain": grain.toFixed(3),
-					"--island-hi": "rgba(255,255,255," + (0.16 + highlight * 0.42).toFixed(3) + ")",
-					"--island-hi-soft": "rgba(255,255,255," + (0.03 + highlight * 0.13).toFixed(3) + ")",
-					"--island-noise": "url(\"data:image/svg+xml," + encodeURIComponent(noiseSvg) + "\")"
-				}
+				background,
+				backgroundActive,
+				expandedSize,
+				vars
 			};
+		}
+
+		function islandBackgroundDefaults() {
+			return { present: false, rev: "", name: "", width: 0, height: 0, fit: "cover", dim: 45, zoom: 1, anchorX: 0.5, anchorY: 0.5 };
+		}
+
+		function islandBackgroundImageUrl(background) {
+			const rev = background && background.rev ? String(background.rev) : "";
+			return API + "/island/background/image?v=" + encodeURIComponent(rev);
+		}
+
+		/** 「调整保留区域…」可视化选择器: 拖动移动裁切中心 / 滚轮缩放, 实线收起 / 虚线展开. */
+		function IslandBackgroundCropDialog({ t, background, onApply, onClose }) {
+			const bg = { ...islandBackgroundDefaults(), ...(background || {}) };
+			const [anchorX, setAnchorX] = useState(Number.isFinite(Number(bg.anchorX)) ? Number(bg.anchorX) : 0.5);
+			const [anchorY, setAnchorY] = useState(Number.isFinite(Number(bg.anchorY)) ? Number(bg.anchorY) : 0.5);
+			const [zoom, setZoom] = useState(Number.isFinite(Number(bg.zoom)) ? Math.max(1, Math.min(4, Number(bg.zoom))) : 1);
+			const dragRef = useRef(null);
+			const imageRef = useRef(null);
+			useEffect(() => {
+				const onKey = (event) => {
+					if (event && event.key === "Escape") onClose();
+				};
+				if (typeof window !== "undefined") window.addEventListener("keydown", onKey);
+				return () => {
+					if (typeof window !== "undefined") window.removeEventListener("keydown", onKey);
+				};
+			}, []);
+			const expanded = islandWallpaperExpandedSize(bg) || { width: 640, totalHeight: 666, panelHeight: 620 };
+			const collapsedView = { w: 360, h: 38 };
+			const expandedView = { w: expanded.width, h: expanded.totalHeight };
+			const iw = Math.max(1, Number(bg.width) || 1);
+			const ih = Math.max(1, Number(bg.height) || 1);
+			const frameStyle = (view) => {
+				const rect = islandWallpaperRects(iw, ih, view.w, view.h, bg.fit, anchorX, anchorY, zoom);
+				return {
+					left: (rect.sx / iw) * 100 + "%",
+					top: (rect.sy / ih) * 100 + "%",
+					width: (rect.sw / iw) * 100 + "%",
+					height: (rect.sh / ih) * 100 + "%"
+				};
+			};
+			const onPointerDown = (event) => {
+				if (event.button !== undefined && event.button !== 0) return;
+				const el = imageRef.current;
+				const rect = el ? el.getBoundingClientRect() : null;
+				if (!rect || rect.width <= 0 || rect.height <= 0) return;
+				dragRef.current = { x: event.clientX, y: event.clientY, ax: anchorX, ay: anchorY, w: rect.width, h: rect.height };
+				try {
+					if (event.currentTarget && event.currentTarget.setPointerCapture) event.currentTarget.setPointerCapture(event.pointerId);
+				} catch (error) {
+					/* pointer capture optional */
+				}
+				if (event.preventDefault) event.preventDefault();
+			};
+			const onPointerMove = (event) => {
+				const drag = dragRef.current;
+				if (!drag) return;
+				const nextX = Math.max(0, Math.min(1, drag.ax + (event.clientX - drag.x) / drag.w));
+				const nextY = Math.max(0, Math.min(1, drag.ay + (event.clientY - drag.y) / drag.h));
+				setAnchorX(nextX);
+				setAnchorY(nextY);
+			};
+			const endDrag = () => {
+				dragRef.current = null;
+			};
+			const onWheel = (event) => {
+				if (event.preventDefault) event.preventDefault();
+				const steps = Math.max(-4, Math.min(4, -Number(event.deltaY || 0) / 100));
+				if (!steps) return;
+				setZoom((value) => Math.max(1, Math.min(4, value * Math.pow(1.12, steps))));
+			};
+			return h(
+				"div",
+				{
+					className: "lg-island-bg-modal",
+					role: "presentation",
+					onMouseDown: (event) => {
+						if (event.target === event.currentTarget) onClose();
+					}
+				},
+				h(
+					"div",
+					{ className: "lg-island-bg-dialog", role: "dialog", "aria-modal": "true", "aria-label": t("islandBgCropTitle") },
+					h(
+						"div",
+						{ className: "lg-island-bg-dialog-head" },
+						h("strong", null, t("islandBgCropTitle")),
+						h("button", { type: "button", className: "lg-button", onClick: onClose, "aria-label": t("islandBgCropCancel") }, "×")
+					),
+					h(
+						"div",
+						{ className: "lg-island-bg-crop-stage" },
+						h(
+							"div",
+							{
+								className: "lg-island-bg-crop-image",
+								ref: imageRef,
+								onPointerDown,
+								onPointerMove,
+								onPointerUp: endDrag,
+								onPointerCancel: endDrag,
+								onWheel
+							},
+							h("img", { src: islandBackgroundImageUrl(bg), alt: "", draggable: false }),
+							h("span", { className: "lg-island-bg-frame lg-island-bg-frame--collapsed", style: frameStyle(collapsedView) }),
+							h("span", { className: "lg-island-bg-frame lg-island-bg-frame--expanded", style: frameStyle(expandedView) }),
+							h("span", { className: "lg-island-bg-zoom-badge" }, "×" + zoom.toFixed(2))
+						)
+					),
+					h("p", { className: "lg-island-bg-dialog-help" }, t("islandBgCropHelp")),
+					h(
+						"div",
+						{ className: "lg-island-bg-dialog-actions" },
+						h(
+							"button",
+							{
+								type: "button",
+								className: "lg-button",
+								onClick: () => {
+									setAnchorX(0.5);
+									setAnchorY(0.5);
+									setZoom(1);
+								}
+							},
+							t("islandBgCropReset")
+						),
+						h("span", { className: "lg-island-bg-actions-gap" }),
+						h("button", { type: "button", className: "lg-button", onClick: onClose }, t("islandBgCropCancel")),
+						h(
+							"button",
+							{
+								type: "button",
+								className: "lg-button lg-button--primary",
+								onClick: () => onApply({ anchorX, anchorY, zoom })
+							},
+							t("islandBgCropApply")
+						)
+					)
+				)
+			);
+		}
+
+		/** 设置页「自定义壁纸」控件组: 上传 / 清除 / 缩放方式 / 压暗 / 裁切缩放 / 保留区域. */
+		function IslandWallpaperControls({ t, material, updateMaterial }) {
+			const background = { ...islandBackgroundDefaults(), ...((material && material.background) || {}) };
+			const fileRef = useRef(null);
+			const [busy, setBusy] = useState(false);
+			const [error, setError] = useState("");
+			const [cropOpen, setCropOpen] = useState(false);
+			const patchBackground = (patch) => updateMaterial({ background: { ...background, ...patch } });
+			const pickFile = () => {
+				if (!fileRef.current) return;
+				fileRef.current.value = "";
+				fileRef.current.click();
+			};
+			const handleFile = (event) => {
+				const file = event.target.files && event.target.files[0];
+				if (!file) return;
+				if (!/^image\//i.test(String(file.type || ""))) {
+					setError(t("islandBgInvalid"));
+					return;
+				}
+				if (file.size > 20 * 1024 * 1024) {
+					setError(t("islandBgTooLarge"));
+					return;
+				}
+				setBusy(true);
+				setError("");
+				const reader = new FileReader();
+				reader.onerror = () => {
+					setBusy(false);
+					setError(t("islandBgInvalid"));
+				};
+				reader.onload = () => {
+					const dataUrl = String(reader.result || "");
+					const probe = new Image();
+					probe.onload = () => {
+						const width = probe.naturalWidth || probe.width || 0;
+						const height = probe.naturalHeight || probe.height || 0;
+						fetch(API + "/island/tools/background", {
+							method: "POST",
+							headers: { "content-type": "application/json" },
+							body: JSON.stringify({ op: "set", dataUrl, name: file.name || "wallpaper", width, height })
+						})
+							.then((res) => res.json())
+							.then((data) => {
+								if (!data || data.ok !== true) throw new Error((data && data.error) || "upload failed");
+								updateMaterial({
+									mode: "custom",
+									background: {
+										...background,
+										present: true,
+										rev: String(data.rev || ""),
+										name: String(data.name || file.name || ""),
+										width: Number(data.width) || width,
+										height: Number(data.height) || height
+									}
+								});
+							})
+							.catch((err) => setError(String((err && err.message) || err)))
+							.then(() => setBusy(false), () => setBusy(false));
+					};
+					probe.onerror = () => {
+						setBusy(false);
+						setError(t("islandBgInvalid"));
+					};
+					probe.src = dataUrl;
+				};
+				reader.readAsDataURL(file);
+			};
+			const clear = () => {
+				setBusy(true);
+				setError("");
+				fetch(API + "/island/tools/background", {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ op: "clear" })
+				})
+					.catch(() => null)
+					.then(() => {
+						patchBackground({ present: false, rev: "", name: "", width: 0, height: 0 });
+						setBusy(false);
+					});
+			};
+			const rows = [
+				h(
+					Row,
+					{ key: "pick", label: t("islandBgImage"), hint: t("islandBgImageHint") },
+					h(
+						"div",
+						{ className: "lg-island-bg-actions" },
+						h("input", {
+							type: "file",
+							accept: "image/png,image/jpeg,image/webp,image/gif,image/bmp",
+							ref: fileRef,
+							style: { display: "none" },
+							onChange: handleFile
+						}),
+						h(
+							"button",
+							{ type: "button", className: "lg-button", disabled: busy, onClick: pickFile },
+							busy ? t("islandBgUploading") : background.present ? t("islandBgReplace") : t("islandBgChoose")
+						),
+						background.present
+							? h("button", { type: "button", className: "lg-button", disabled: busy, onClick: clear }, t("islandBgClear"))
+							: null
+					)
+				)
+			];
+			if (background.present) {
+				rows.push(
+					h(
+						"p",
+						{ key: "meta", className: "lg-group-hint lg-island-bg-meta" },
+						(background.name || "image") + (background.width && background.height ? " · " + background.width + "×" + background.height : "")
+					)
+				);
+				rows.push(
+					h(
+						Row,
+						{ key: "fit", label: t("islandBgFit"), hint: t("islandBgFitHint") },
+						h(
+							"select",
+							{
+								className: "lg-select",
+								value: background.fit,
+								onChange: (event) => patchBackground({ fit: event.target.value === "contain" ? "contain" : "cover" })
+							},
+							h("option", { value: "cover" }, t("islandBgFitCover")),
+							h("option", { value: "contain" }, t("islandBgFitContain"))
+						)
+					)
+				);
+				rows.push(
+					h(Slider, {
+						key: "dim",
+						label: t("islandBgDim"),
+						value: background.dim,
+						min: 0,
+						max: 90,
+						step: 1,
+						display: Math.round(background.dim) + "%",
+						onChange: (next) => patchBackground({ dim: next })
+					})
+				);
+				rows.push(
+					h(Slider, {
+						key: "zoom",
+						label: t("islandBgZoom"),
+						value: background.zoom,
+						min: 1,
+						max: 4,
+						step: 0.05,
+						display: Math.round(background.zoom * 100) + "%",
+						onChange: (next) => patchBackground({ zoom: next })
+					})
+				);
+				rows.push(
+					h(
+						Row,
+						{ key: "crop", label: t("islandBgCrop"), hint: t("islandBgCropHint") },
+						h("button", { type: "button", className: "lg-button", onClick: () => setCropOpen(true) }, t("islandBgCropOpen"))
+					)
+				);
+			}
+			if (error) rows.push(h("p", { key: "error", className: "lg-group-hint lg-island-bg-error" }, error));
+			if (cropOpen && background.present) {
+				rows.push(
+					h(IslandBackgroundCropDialog, {
+						key: "crop-dialog",
+						t,
+						background,
+						onClose: () => setCropOpen(false),
+						onApply: (patch) => {
+							patchBackground(patch);
+							setCropOpen(false);
+						}
+					})
+				);
+			}
+			return h(Fragment, null, ...rows);
 		}
 
 		/**
@@ -5643,7 +6060,7 @@
 							if (!event.currentTarget.contains(event.relatedTarget)) leaveIsland();
 						}
 					},
-					h(IslandLiquidBackdrop, { expanded, panelMounted, settings, theme: surfaceTheme }),
+					h(IslandLiquidBackdrop, { expanded, panelMounted, settings, theme: surfaceTheme, material }),
 					// 隐藏量测副本: 始终渲染「目标」标题, 供轮询切换动画实测新标题宽度.
 					h(
 						"span",

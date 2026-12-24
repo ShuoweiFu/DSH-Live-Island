@@ -23,6 +23,7 @@ import { jsonResponse } from './json-util.js';
 import { createPerfSampler } from './island-perf.js';
 import { adminStatus, desktopInput, desktopIslandStatus, sendKeysText, startDesktopIsland, stopDesktopIsland, takeScreenshot } from './island-tools.js';
 import { handleCanvasOp, stopCanvasWindows } from './island-canvas.js';
+import { backgroundImage, clearBackground, readBackgroundMeta, saveBackground } from './island-background.js';
 
 export const ISLAND_SCHEMA_VERSION = '1.1.0';
 export const ISLAND_STATE_PATH = '/liquid-glass/island/state';
@@ -2257,6 +2258,66 @@ export function mountIsland(ctx, options = {}) {
       } catch (error) {
         return new Response('not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
       }
+    },
+  });
+
+  // 自定义壁纸: 上传/清除/读取元数据与图片二进制. 图片落在 ~/.dsh/island-background.json,
+  // 软件内页面与桌面 WebView2 回环服务读同一份文件.
+  registerRoute({
+    kind: 'exact',
+    path: '/liquid-glass/island/tools/background',
+    handler: async (request, response) => {
+      try {
+        if (request.method === 'GET') {
+          sendJson(response, 200, { ok: true, ...readBackgroundMeta() });
+          return;
+        }
+        if (request.method !== 'POST') {
+          sendJson(response, 405, { ok: false, error: 'method not allowed' }, { allow: 'GET, POST' });
+          return;
+        }
+        const body = await readBody(request, 40 * 1024 * 1024);
+        const op = body && typeof body.op === 'string' ? body.op : '';
+        if (op === 'clear') {
+          sendJson(response, 200, { ok: true, ...clearBackground() });
+          return;
+        }
+        if (op === 'set') {
+          const meta = saveBackground(body);
+          bump();
+          sendJson(response, 200, { ok: true, ...meta });
+          return;
+        }
+        sendJson(response, 200, { ok: true, ...readBackgroundMeta() });
+      } catch (error) {
+        sendJson(response, 400, { ok: false, error: String(error?.message ?? error) });
+      }
+    },
+  });
+
+  registerRoute({
+    kind: 'exact',
+    path: '/liquid-glass/island/background',
+    handler: async (request, response) => {
+      sendJson(response, 200, { ok: true, ...readBackgroundMeta() });
+    },
+  });
+
+  registerRoute({
+    kind: 'exact',
+    path: '/liquid-glass/island/background/image',
+    handler: async (request, response) => {
+      const image = backgroundImage();
+      if (!image) {
+        sendJson(response, 404, { ok: false, error: 'no background image' });
+        return;
+      }
+      response.writeHead(200, {
+        'content-type': image.mime,
+        'content-length': image.buffer.length,
+        'cache-control': 'no-store',
+      });
+      response.end(image.buffer);
     },
   });
 

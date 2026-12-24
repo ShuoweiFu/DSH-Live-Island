@@ -58,3 +58,13 @@
 - **样式**：`07-styles.js` 末尾的 `.lg-island-liquid-host*` 规则把 host `position:absolute; z-index:0`，面板 host 用 `top:-46px` 覆盖顶栏；`liquid-on` 时把胶囊/展开皮肤/面板背景与 `backdrop-filter` 强制透明，只保留内容层 `z-index:1`，并在展开时去掉紧凑胶囊内阴影避免空心残影。
 - **构建**：`scripts/build-client.mjs` 的 `PARTS` 在 `11-ui.js` 后加入 `19-island-liquid.js`。
 - 实测（Chromium 加载桌面页 + standalone 包）：深/浅主题收起胶囊与展开面板均由液态画布绘制，`<canvas data-liquid-glass>` 尺寸随容器（596×46 / 768×798），面板背景计算值 `rgba(0,0,0,0)`；`/ljg/index.js` 返回 `text/javascript`，无脚本错误。
+
+## 自定义壁纸（对齐 DynamicIsland/settings.py + ui.py，v.26.12.25）
+
+- **宿主存储** `host/island-background.js`：上传图片以 dataURL 保存在 `~/.dsh/island-background.json`（PNG / JPG / WebP / GIF / BMP，≤20 MB，写入前校验 dataURL 与尺寸，rev 每次更新变化）；`readBackgroundMeta()` / `backgroundImage()` / `saveBackground()` / `clearBackground()` 供软件内路由与桌面回环共用（`DSH_ISLAND_BACKGROUND_PATH` 可覆盖路径用于测试）。
+- **路由**：`POST /liquid-glass/island/tools/background`（`{op:"set", dataUrl, name, width, height}` / `{op:"clear"}`），`GET /liquid-glass/island/background`（元数据），`GET /liquid-glass/island/background/image?v=<rev>`（图片二进制，`no-store`）；桌面回环 `desktopRequestHandler` 同样提供后两个 GET。
+- **几何** `islandWallpaperRects()`（`16-island.js`）逐行移植 Python `background_rects()`：填充裁切 `scale=max(vw/iw, vh/ih)`、完整适应 `scale=min(...)`，再乘 `zoom 1..4`；`anchorX/anchorY` 为原图归一化裁切中心，边界夹取；窗口尺寸变化时可见范围围绕同一中心扩大/收缩。单测覆盖 cover / contain / 边界 / zoom。
+- **展开尺寸跟随壁纸** `islandWallpaperExpandedSize()`：按图片宽高比在宽 360–640、总高 360–666 内取最大等比尺寸（16:9 → 640×360，面板上限 314px；竖图 → 375×666），通过 `--island-expanded-w` / `--island-panel-max-h` 写到岛根节点；桌面页与软件 CSS 都改为读这两个变量。
+- **客户端渲染** `IslandLiquidBackdrop`（`19-island-liquid.js`）新增图片层与压暗层：收起挂胶囊、展开挂抽屉（沿用已有 host 生命周期与 ResizeObserver）；`<img>` 用实测几何铺入 host，暗层按 `dim 0..90%` 只覆盖图片矩形；自定义壁纸激活时隐藏并暂停 liquid-glass-js canvas，切回其他材质恢复。`lg-island-liquid-host--custom` 提供玻璃底色作为「完整适应」留白与图片加载失败回退；`liquid-on` 时透明化岛表面并去掉 backdrop-filter。
+- **设置 UI** `IslandWallpaperControls` / `IslandBackgroundCropDialog`（`16-island.js`，主项目与提取仓库设置面板共用）：材质选「自定义壁纸」后显示选择/更换/清除图片、缩放方式、压暗、裁切缩放与「调整保留区域…」——弹窗等比展示原图，实线框=收起态、虚线框=展开态，拖动移动裁切中心、滚轮缩放（1.12^steps，1..4×），重置/取消/确定。设置字段 `islandMaterial.background`（`present/rev/name/width/height/fit/dim/zoom/anchorX/anchorY`）经 `03-settings.js` / `00-core.js` 归一化并随桌面设置信封同步。
+- 八语字典 +22 键（704 → 726）。实测 mock：16:9 测试图 cover 模式收起胶囊 497×38 与展开 640×359 均按中心裁切绘制、`--island-expanded-w:640px` / `--island-panel-max-h:314px` 生效、面板背景透明且 backdrop-filter=none；contain 模式胶囊内图片按比例居中（68×38）四周透出玻璃底色；桌面回环 `/background/image` 正确返回图片。

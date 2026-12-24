@@ -6384,7 +6384,7 @@ html[data-lg-ink="light"] .lg-island-root {
 	z-index: 3;
 	/* 灵动岛长度随文字伸缩(概念稿): 收起胶囊取内容宽,不再写死 344px */
 	width: max-content;
-	max-width: var(--island-compact-max, min(560px, calc(100vw - 24px)));
+	max-width: min(var(--island-compact-max, 560px), calc(100vw - 24px), 100%);
 	height: 38px;
 	min-height: 38px;
 	margin: 4px auto 0;
@@ -6565,7 +6565,7 @@ html[data-lg-ink="light"] .lg-island-root {
 
 .lg-island-root:not([data-offline="true"]) .lg-island-panel {
 	width: 100%;
-	max-height: min(68vh, 620px);
+	max-height: min(68vh, var(--island-panel-max-h, 620px));
 	overflow-y: auto;
 	overflow-x: hidden;
 	overscroll-behavior: contain;
@@ -11226,4 +11226,190 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 .lg-island-root.lg-island-liquid-on .lg-island-liquid-host + * {
 	position: relative;
 	z-index: 1;
+}
+
+/* ---------------------------------------------------------------------------
+   自定义壁纸 (对齐 DynamicIsland/settings.py 的等比缩放 + 裁切锚点):
+   图片与压暗层共用液态 host; --island-expanded-w / --island-panel-max-h 由
+   islandMaterialConfig 按壁纸宽高比写入, 展开尺寸跟着壁纸走.
+--------------------------------------------------------------------------- */
+.lg-island-liquid-host--custom {
+	background: var(--island-glass-strong, rgba(18, 22, 31, 0.86));
+}
+
+.lg-island-liquid-host > .lg-island-custom-image {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	display: block;
+	pointer-events: none;
+	user-select: none;
+	transition: opacity 0.18s ease;
+}
+
+.lg-island-liquid-host > .lg-island-custom-dim {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	display: block;
+	pointer-events: none;
+}
+
+.lg-island-liquid-host--custom > canvas[data-liquid-glass] {
+	display: none !important;
+}
+
+.lg-island-liquid-host:not(.lg-island-liquid-host--custom) > .lg-island-custom-image,
+.lg-island-liquid-host:not(.lg-island-liquid-host--custom) > .lg-island-custom-dim {
+	display: none !important;
+}
+
+.lg-island-root.lg-island-liquid-on[data-material-source="custom"] .lg-island-expanded-skin,
+.lg-island-root.lg-island-liquid-on[data-material-source="custom"] .lg-island-panel {
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
+}
+
+/* 设置页: 自定义壁纸控件与「调整保留区域…」选择器 */
+.lg-island-bg-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.lg-island-bg-actions-gap {
+	flex: 1 1 auto;
+}
+
+.lg-island-bg-meta {
+	margin: 2px 0 0;
+	word-break: break-all;
+}
+
+.lg-island-bg-error {
+	color: var(--dsw-alias-state-error-primary, #ff6b7a) !important;
+}
+
+.lg-island-bg-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 2147483000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20px;
+	background: rgba(5, 8, 14, 0.58);
+	-webkit-backdrop-filter: blur(4px);
+	backdrop-filter: blur(4px);
+}
+
+.lg-island-bg-dialog {
+	width: min(640px, 100%);
+	max-height: calc(100vh - 40px);
+	overflow: auto;
+	padding: 16px;
+	border-radius: 18px;
+	border: 0.5px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.18));
+	background: color-mix(in srgb, var(--dsw-alias-bg-overlay, #1c202a) 92%, #000 8%);
+	color: var(--dsw-alias-label-primary, #f4f6fb);
+	box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+}
+
+.lg-island-bg-dialog-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 12px;
+	font-size: 14px;
+}
+
+.lg-island-bg-crop-stage {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 240px;
+	padding: 12px;
+	border-radius: 12px;
+	background: rgba(0, 0, 0, 0.28);
+	overflow: hidden;
+}
+
+.lg-island-bg-crop-image {
+	position: relative;
+	display: inline-block;
+	max-width: 100%;
+	overflow: hidden;
+	border-radius: 10px;
+	line-height: 0;
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+}
+
+.lg-island-bg-crop-image:active {
+	cursor: grabbing;
+}
+
+.lg-island-bg-crop-image img {
+	display: block;
+	max-width: 100%;
+	max-height: min(56vh, 420px);
+	width: auto;
+	height: auto;
+	pointer-events: none;
+	user-select: none;
+}
+
+.lg-island-bg-frame {
+	position: absolute;
+	box-sizing: border-box;
+	pointer-events: none;
+}
+
+.lg-island-bg-frame--collapsed {
+	border: 2px solid rgba(255, 255, 255, 0.96);
+	box-shadow: 0 0 0 9999px rgba(4, 7, 13, 0.46);
+}
+
+.lg-island-bg-frame--expanded {
+	border: 2px dashed rgba(255, 255, 255, 0.84);
+}
+
+.lg-island-bg-zoom-badge {
+	position: absolute;
+	right: 8px;
+	bottom: 8px;
+	padding: 2px 7px;
+	border-radius: 6px;
+	background: rgba(0, 0, 0, 0.55);
+	color: #fff;
+	font-family: var(--mono, monospace);
+	font-size: 10px;
+	line-height: 1.5;
+	pointer-events: none;
+}
+
+.lg-island-bg-dialog-help {
+	margin: 10px 0 12px;
+	color: var(--dsw-alias-label-secondary, rgba(244, 246, 251, 0.7));
+	font-size: 12px;
+}
+
+.lg-island-bg-dialog-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.lg-island-bg-dialog-actions .lg-button--primary {
+	background: var(--dsw-alias-brand-primary, #4d6bfe);
+	border-color: transparent;
+	color: #fff;
 }

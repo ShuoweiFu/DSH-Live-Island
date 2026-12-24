@@ -9,7 +9,7 @@ const source = readFileSync(SOURCE_PATH, 'utf8');
 const context = vm.createContext({ console });
 vm.runInContext(
   source +
-    '\n;globalThis.__island = { islandRows, islandPriorityOf, islandCollapseRank, islandCounts, islandFocusConfig, islandMaterialConfig, islandLayoutConfig, islandThemeConfig, islandCpuModelName, islandGpuModelName, islandNetName, islandPerfGb, islandPerfMb, islandPerfByteRate, islandPerfBitRate, islandPerfView, islandClaudeBandFit, islandDayKey, islandDailyFortune, islandMineBoard, islandMineOpen, islandMemoryDeck, islandAudioView, islandAudioClock, islandPeakNow, islandShort, islandFormatTokens, islandApprovalDetailFromArguments, islandApprovalDetailFromChatCall, islandApprovalCommandFromChatCall, islandFindChatToolCall, islandFindChatToolCallInSnapshot, islandApprovalDetailKind, islandApprovalDetailStore, islandCollapsedDecisionPreview, islandToolInnerKind, islandStepDiff, islandDiffLines, islandDecodeLiteral }; ',
+    '\n;globalThis.__island = { islandRows, islandPriorityOf, islandCollapseRank, islandCounts, islandFocusConfig, islandMaterialConfig, islandWallpaperRects, islandWallpaperExpandedSize, islandLayoutConfig, islandThemeConfig, islandCpuModelName, islandGpuModelName, islandNetName, islandPerfGb, islandPerfMb, islandPerfByteRate, islandPerfBitRate, islandPerfView, islandClaudeBandFit, islandDayKey, islandDailyFortune, islandMineBoard, islandMineOpen, islandMemoryDeck, islandAudioView, islandAudioClock, islandPeakNow, islandShort, islandFormatTokens, islandApprovalDetailFromArguments, islandApprovalDetailFromChatCall, islandApprovalCommandFromChatCall, islandFindChatToolCall, islandFindChatToolCallInSnapshot, islandApprovalDetailKind, islandApprovalDetailStore, islandCollapsedDecisionPreview, islandToolInnerKind, islandStepDiff, islandDiffLines, islandDecodeLiteral }; ',
   context,
   { filename: SOURCE_PATH }
 );
@@ -329,6 +329,69 @@ test('client island material follows the theme mode with independent clamped kno
   assert.equal(clamped.highlight, 1);
   assert.equal(clamped.grain, 0.6);
   assert.equal(clamped.vars['--island-glass-pct'], '95.0%');
+});
+
+test('client custom wallpaper geometry matches DynamicIsland background_rects semantics', () => {
+  // 16:9 wallpaper into a 16:9 panel: full image, no crop.
+  const exact = island.islandWallpaperRects(1600, 900, 640, 360, 'cover', 0.5, 0.5, 1);
+  assert.equal(exact.sx, 0);
+  assert.equal(exact.sy, 0);
+  assert.equal(exact.sw, 1600);
+  assert.equal(exact.sh, 900);
+  assert.equal(exact.x, 0);
+  assert.equal(exact.y, 0);
+  assert.equal(exact.w, 640);
+  assert.equal(exact.h, 360);
+
+  // 16:9 wallpaper into 640x620 (cover): crop horizontally around the anchor.
+  const cover = island.islandWallpaperRects(1600, 900, 640, 620, 'cover', 0.5, 0.5, 1);
+  const scale = 620 / 900;
+  assert.ok(Math.abs(cover.sh - 900) < 1e-6);
+  assert.ok(Math.abs(cover.sw - 640 / scale) < 1e-6);
+  assert.ok(Math.abs(cover.sx - (1600 - cover.sw) / 2) < 1e-6);
+  assert.equal(cover.sy, 0);
+  assert.ok(Math.abs(cover.w - 640) < 1e-6);
+  assert.ok(Math.abs(cover.h - 620) < 1e-6);
+  // Anchor clamps to the image edge instead of exposing empty space.
+  assert.equal(island.islandWallpaperRects(1600, 900, 640, 620, 'cover', 0, 0, 1).sx, 0);
+  assert.ok(Math.abs(island.islandWallpaperRects(1600, 900, 640, 620, 'cover', 1, 1, 1).sx - (1600 - cover.sw)) < 1e-6);
+  // Zoom 2 crops half as much source area.
+  const zoomed = island.islandWallpaperRects(1600, 900, 640, 620, 'cover', 0.5, 0.5, 2);
+  assert.ok(Math.abs(zoomed.sw - cover.sw / 2) < 1e-6);
+  assert.ok(Math.abs(zoomed.sh - cover.sh / 2) < 1e-6);
+
+  // Contain letterboxes the whole image and centres it.
+  const contain = island.islandWallpaperRects(1600, 900, 640, 620, 'contain', 0.5, 0.5, 1);
+  assert.equal(contain.sw, 1600);
+  assert.equal(contain.sh, 900);
+  assert.ok(Math.abs(contain.w - 640) < 1e-6);
+  assert.ok(Math.abs(contain.h - 360) < 1e-6);
+  assert.ok(Math.abs(contain.y - 130) < 1e-6);
+
+  // Expanded island dimensions follow the wallpaper aspect ratio inside safe bounds.
+  const wide = island.islandWallpaperExpandedSize({ width: 1600, height: 900 });
+  assert.equal(wide.width, 640);
+  assert.equal(wide.totalHeight, 360);
+  assert.equal(wide.panelHeight, 314);
+  const portrait = island.islandWallpaperExpandedSize({ width: 900, height: 1600 });
+  assert.ok(portrait.width >= 360 && portrait.width <= 640);
+  assert.ok(portrait.totalHeight >= 360 && portrait.totalHeight <= 666);
+  assert.ok(Math.abs(portrait.width / portrait.totalHeight - 900 / 1600) < 0.02);
+
+  const custom = island.islandMaterialConfig({
+    module: 'glass',
+    islandMaterial: {
+      mode: 'custom',
+      background: { present: true, rev: 'r1', name: 'wall.png', width: 1600, height: 900, fit: 'cover', dim: 45, zoom: 1, anchorX: 0.5, anchorY: 0.5 }
+    }
+  });
+  assert.equal(custom.mode, 'custom');
+  assert.equal(custom.backgroundActive, true);
+  assert.equal(custom.vars['--island-expanded-w'], '640px');
+  assert.equal(custom.vars['--island-panel-max-h'], '314px');
+  const noImage = island.islandMaterialConfig({ islandMaterial: { mode: 'custom', background: { present: false } } });
+  assert.equal(noImage.backgroundActive, false);
+  assert.equal(noImage.vars['--island-expanded-w'], undefined);
 });
 
 test('island overlay feeds selector hooks a selector', () => {

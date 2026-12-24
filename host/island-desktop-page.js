@@ -72,14 +72,13 @@ export const ISLAND_DESKTOP_PAGE = String.raw`<!doctype html>
     margin-right: 0 !important;
   }
   body .lg-island-root:not([data-offline="true"]) {
-    --island-expanded-w: 640px !important;
     --island-compact-max: 560px !important;
-    width: 640px !important;
+    width: var(--island-expanded-w, 640px) !important;
     max-width: none !important;
   }
   body .lg-island-root .lg-island-panel,
   body .lg-island-root:not([data-offline="true"]) .lg-island-panel {
-    max-height: 620px !important;
+    max-height: var(--island-panel-max-h, 620px) !important;
   }
   /* Transparent scrollbar gutter would clip rounded glass; keep the native one thin. */
   body .lg-island-root .lg-island-panel::-webkit-scrollbar { width: 6px; }
