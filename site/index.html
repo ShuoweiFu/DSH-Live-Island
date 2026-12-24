@@ -93,6 +93,7 @@
   h2 { font-size: clamp(24px, 3vw, 32px); font-weight: 620; }
   .lead { max-width: 620px; color: var(--muted); margin: 16px 0 0; font-size: 16px; }
   .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 40px; align-items: center; padding-top: 64px; }
+  .hero > *, .split > * { min-width: 0; }
   .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
   .btn {
     display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px;
@@ -106,61 +107,69 @@
   .meta-row b { font-family: var(--mono); font-weight: 500; color: var(--ink); }
   /* Island preview (illustrative mock) */
   .stage {
-    position: relative; border: 1px solid var(--line); border-radius: 18px; min-height: 400px; overflow: hidden;
+    position: relative; border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px 18px; overflow: hidden;
+    min-width: 0; width: 100%;
     background:
-      radial-gradient(80% 70% at 20% 18%, rgba(8, 145, 178, 0.22), transparent 60%),
-      radial-gradient(70% 80% at 85% 80%, rgba(99, 102, 241, 0.18), transparent 62%),
+      radial-gradient(80% 70% at 20% 18%, rgba(8, 145, 178, 0.28), transparent 60%),
+      radial-gradient(70% 80% at 85% 80%, rgba(124, 92, 255, 0.24), transparent 62%),
+      radial-gradient(55% 70% at 50% 105%, rgba(255, 92, 154, 0.16), transparent 66%),
       linear-gradient(160deg, #0f172a, #1e293b 55%, #0b1220);
   }
   html[data-theme="dark"] .stage { border-color: #1f2937; }
-  .stage-label { position: absolute; left: 14px; top: 12px; color: rgba(255, 255, 255, 0.55); }
-  .mock-wrap { position: absolute; left: 50%; top: 46px; transform: translateX(-50%); width: min(92%, 480px); }
+  .stage-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .stage-label, .stage-note { color: rgba(255, 255, 255, 0.55); }
+  .mock-wrap { margin: 14px auto 0; width: min(100%, 480px); min-width: 0; }
   .mock-pill {
     display: flex; align-items: center; gap: 10px; width: max-content; max-width: 100%; margin: 0 auto;
     padding: 6px 15px 6px 8px; border-radius: 999px; color: #f6f8fc;
-    background: rgba(18, 22, 31, 0.72); border: 0.5px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    background:
+      linear-gradient(100deg, rgba(77, 107, 254, 0.55), rgba(124, 92, 255, 0.4) 38%, rgba(0, 184, 217, 0.42) 70%, rgba(61, 220, 151, 0.32)),
+      rgba(18, 22, 31, 0.78);
+    border: 0.5px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
     backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-    cursor: pointer; user-select: none; font-size: 12px;
+    user-select: none; font-size: 12px;
   }
   .mock-orb { width: 26px; height: 26px; border-radius: 50%; flex: 0 0 auto;
     background: radial-gradient(circle at 50% 42%, #e6f6ff, #0a84ff 58%, rgba(10, 132, 255, 0.15) 100%);
     box-shadow: 0 0 14px rgba(10, 132, 255, 0.55); }
   .mock-copy { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
-  .mock-copy small { font-size: 9px; color: rgba(246, 248, 252, 0.62); }
+  .mock-copy small { font-size: 9px; color: rgba(246, 248, 252, 0.68); }
   .mock-copy b { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mock-chip { margin-left: 8px; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.1);
-    font-family: var(--mono); font-size: 10px; white-space: nowrap; color: rgba(246, 248, 252, 0.9); }
+  .mock-chip { margin-left: 8px; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.14);
+    font-family: var(--mono); font-size: 10px; white-space: nowrap; color: rgba(246, 248, 252, 0.94); }
   .mock-wave { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; margin-left: 6px; }
-  .mock-wave i { width: 2px; border-radius: 1px; background: #8fb0ff; height: 100%; transform-origin: bottom; animation: eq 0.9s ease-in-out infinite; }
+  .mock-wave i { width: 2px; border-radius: 1px; background: #b7d2ff; height: 100%; transform-origin: bottom; animation: eq 0.9s ease-in-out infinite; }
   .mock-wave i:nth-child(2) { animation-delay: -0.3s; animation-duration: 0.7s; }
   .mock-wave i:nth-child(3) { animation-delay: -0.55s; animation-duration: 0.85s; }
   .mock-wave i:nth-child(4) { animation-delay: -0.15s; animation-duration: 0.65s; }
   @keyframes eq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
   .mock-panel {
     margin-top: 10px; border-radius: 16px 16px 22px 22px; padding: 14px 14px 12px; color: #f6f8fc;
-    background: rgba(18, 22, 31, 0.86); border: 0.5px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    background:
+      radial-gradient(90% 80% at 12% 0%, rgba(77, 107, 254, 0.28), transparent 58%),
+      radial-gradient(85% 85% at 96% 100%, rgba(0, 184, 217, 0.22), transparent 60%),
+      rgba(18, 22, 31, 0.88);
+    border: 0.5px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.16);
     backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-    font-size: 11px; display: none;
+    font-size: 11px;
   }
-  .mock-wrap.open .mock-panel { display: block; }
-  .mock-wrap.open .mock-pill { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
-  .mock-clock { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .mock-clock { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .mock-clock b { font-size: 26px; font-weight: 600; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
   .mock-clock span { font-family: var(--mono); font-size: 9px; color: rgba(246, 248, 252, 0.6); }
-  .mock-card { margin-top: 9px; padding: 9px 10px; border-radius: 11px; background: rgba(255, 255, 255, 0.05);
-    border: 0.5px solid rgba(255, 255, 255, 0.1); }
+  .mock-card { margin-top: 9px; padding: 9px 10px; border-radius: 11px; background: rgba(255, 255, 255, 0.06);
+    border: 0.5px solid rgba(255, 255, 255, 0.11); }
   .mock-card-head { display: flex; justify-content: space-between; color: rgba(246, 248, 252, 0.86); font-weight: 600; margin-bottom: 6px; }
-  .mock-core { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 10px; font-family: var(--mono); font-size: 9px; color: rgba(246, 248, 252, 0.72); }
-  .mock-core div { display: flex; gap: 4px; align-items: center; }
-  .mock-core i { display: block; width: 6px; height: 14px; border-radius: 2px; background: var(--accent); opacity: 0.85; }
+  .mock-core { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 8px; font-family: var(--mono); font-size: 9px; color: rgba(246, 248, 252, 0.74); }
+  .mock-core div { display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+  .mock-core i { display: block; width: 5px; height: 14px; border-radius: 2px; background: var(--accent); opacity: 0.85; flex: 0 0 auto; }
   .mock-tree { font-size: 10.5px; line-height: 1.55; color: rgba(246, 248, 252, 0.9); padding-left: 2px; }
-  .mock-tree em { font-style: normal; color: #9db7ff; }
-  .mock-tree ul { margin: 0; padding-left: 13px; border-left: 1px solid rgba(255, 255, 255, 0.16); list-style: none; }
+  .mock-tree em { display: inline-block; font-style: normal; font-weight: 600; color: #cfe0ff; padding: 1px 8px; border-radius: 999px; background: rgba(77, 107, 254, 0.35); }
+  .mock-tree ul { margin: 3px 0 0; padding-left: 13px; border-left: 1px solid rgba(255, 255, 255, 0.16); list-style: none; }
   .mock-tree li { position: relative; }
   .mock-tree li::before { content: ""; position: absolute; left: -13px; top: 0.72em; width: 8px; height: 1px; background: rgba(255, 255, 255, 0.22); }
-  .stage-hint { position: absolute; bottom: 12px; left: 14px; right: 14px; display: flex; justify-content: space-between; gap: 10px; color: rgba(255, 255, 255, 0.46); font-size: 11px; }
+  .mock-tree li > ul { border-left-color: rgba(124, 150, 255, 0.32); }
   /* Feature grid */
   .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 30px; }
   .card {
@@ -205,6 +214,11 @@
   @media (max-width: 560px) {
     .grid, .steps { grid-template-columns: 1fr; }
     .mock-core { grid-template-columns: repeat(3, 1fr); }
+    .stage-head { flex-wrap: wrap; }
+    .mock-pill { width: 100%; max-width: 100%; gap: 8px; padding-right: 10px; }
+    .mock-copy { flex: 1 1 auto; overflow: hidden; }
+    .mock-copy b { font-size: 12px; }
+    .mock-chip { margin-left: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
     .mock-wave i { animation: none; transform: scaleY(0.6); }
@@ -253,15 +267,18 @@
     </div>
     <div>
       <div class="stage" aria-label="灵动岛外观模拟演示">
-        <span class="stage-label mono">SIMULATED PREVIEW · 模拟演示</span>
-        <div class="mock-wrap" id="mockWrap">
-          <div class="mock-pill" id="mockPill" role="button" tabindex="0" aria-expanded="false" aria-label="展开或收起灵动岛模拟预览">
+        <div class="stage-head">
+          <span class="stage-label mono">SIMULATED PREVIEW · 模拟演示</span>
+          <span class="stage-note mono">不连接本地 DSH</span>
+        </div>
+        <div class="mock-wrap">
+          <div class="mock-pill">
             <span class="mock-orb" aria-hidden="true"></span>
             <span class="mock-copy"><small>工具运行中</small><b>多平台代码翻译插件开发</b></span>
             <span class="mock-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
             <span class="mock-chip">i7-12700H 17% 56°C</span>
           </div>
-          <div class="mock-panel" id="mockPanel">
+          <div class="mock-panel">
             <div class="mock-clock"><b>21:44</b><span>December 19 · 谷时 · 杭州 12°C</span></div>
             <div class="mock-card">
               <div class="mock-card-head"><span>性能监控 · 每核</span><span class="mono" style="color:rgba(246,248,252,.55)">CPU #0</span></div>
@@ -289,7 +306,6 @@
             </div>
           </div>
         </div>
-        <div class="stage-hint"><span>点击胶囊展开 / 收起</span><span>模拟演示 · 不连接本地 DSH</span></div>
       </div>
     </div>
   </section>
@@ -304,7 +320,7 @@
       <article class="card"><span class="num">03</span><h3>桌面级灵动岛</h3><p>置顶透明 WPF + WebView2 外壳，页面由宿主回环服务托管并加载同一份客户端包；悬停展开、位置与缩放跟随设置。</p></article>
       <article class="card"><span class="num">04</span><h3>斜杠命令 /mind /see /use</h3><p><code>/mind</code> 让 AI 先输出 mindmap 代码块，岛只展开显示思维导图；<code>/see</code>、<code>/use</code> 调用桌面截图与键鼠工具。</p></article>
       <article class="card"><span class="num">05</span><h3>画板窗口</h3><p>岛内只做管理（列表、新建、本地打开、另存为、删除），绘制在独立窗口中打开，尺寸为 DSH 窗口的一半。</p></article>
-      <article class="card"><span class="num">06</span><h3>材质与浅 / 深主题</h3><p>auto / liquid / frost / glass(毛玻璃) / custom(自定义背景)；透明度、模糊、饱和度、亮度、高光、颗粒可调。</p></article>
+      <article class="card"><span class="num">06</span><h3>液态玻璃与浅 / 深主题</h3><p>岛背景由内置 liquid-glass-js 的 WebGL2 着色器实时绘制（失败回退 CSS 玻璃）；透明度、模糊、饱和度、亮度、高光可调。</p></article>
       <article class="card"><span class="num">07</span><h3>动画优先</h3><p>岛展开 / 收起期间让壁纸渲染器让路约 0.7s；抽屉动画只走合成层（transform / opacity），并去掉 clip-path 过渡。</p></article>
       <article class="card"><span class="num">08</span><h3>同一份 UI，两个宿主</h3><p>软件内 <code>shell.overlay</code> 与桌面 WebView2 页面共用 <code>client/client.js</code> 与 <code>island-desktop.css</code>，不是另画一套。</p></article>
       <article class="card"><span class="num">09</span><h3>八种语言</h3><p>简中 / English / 日本語 / Deutsch / Español / Français / Português / Русский 字典键集合一致（704 键）。</p></article>
@@ -401,19 +417,6 @@ npm test               # 宿主 / 客户端投影 / 八语字典测试</pre>
         var dark = root.getAttribute("data-theme") === "dark";
         if (dark) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", "dark");
         try { localStorage.setItem("dsh-live-island.site.theme", dark ? "light" : "dark"); } catch (e) {}
-      });
-    }
-    var wrap = document.getElementById("mockWrap");
-    var pill = document.getElementById("mockPill");
-    function flip() {
-      if (!wrap || !pill) return;
-      var open = wrap.classList.toggle("open");
-      pill.setAttribute("aria-expanded", open ? "true" : "false");
-    }
-    if (pill) {
-      pill.addEventListener("click", flip);
-      pill.addEventListener("keydown", function (event) {
-        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); flip(); }
       });
     }
     var copyBtn = document.getElementById("copyInstall");
