@@ -8,7 +8,7 @@
 		// the same endpoints the original bundled island used (see host/island.js).
 		const API = "/liquid-glass";
 		/** Bumped by scripts/build-client.mjs with the wall clock. */
-		const CLIENT_BUILD = "v.26.12.24.234551";
+		const CLIENT_BUILD = "v.26.12.24.235758";
 		/** Shared with Theme Engine so an existing island configuration keeps working. */
 		const STORAGE_KEY = "dsh-liquid-glass.settings.v3";
 		/** Selected locale tag; kept in sync by apply() so uiT() has a copy. */
@@ -16917,6 +16917,54 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
+
+/* 轮询切换会话标题: 旧标题先水平收拢到 0 宽并淡出, 再让新标题从 0 弹性展开.
+   宽度由 16-island.js 实测后写在内联 style 上, 胶囊的 max-content 宽度跟着连续
+   伸缩, 不再因为长短标题切换而瞬移. */
+.lg-island-copy--anim {
+	display: flex;
+	min-width: 0;
+	overflow: hidden;
+	transition: width 0.42s var(--island-spring);
+}
+
+.lg-island-copy--anim .lg-island-copy-clip {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	flex: 0 0 auto;
+	overflow: hidden;
+	transform-origin: left center;
+	transition:
+		opacity 0.24s ease 0.03s,
+		transform 0.34s var(--island-spring);
+}
+
+.lg-island-copy--anim[data-phase="out"] {
+	transition: width 0.175s cubic-bezier(0.4, 0, 1, 1);
+}
+
+.lg-island-copy--anim[data-phase="out"] .lg-island-copy-clip {
+	opacity: 0;
+	transform: translateX(-8px) scaleX(0.94);
+	transition:
+		opacity 0.12s ease,
+		transform 0.175s ease;
+}
+
+.lg-island-copy--measure {
+	position: absolute;
+	left: 0;
+	top: 0;
+	z-index: -1;
+	visibility: hidden;
+	pointer-events: none;
+	width: max-content;
+	height: 0;
+	overflow: visible;
+	white-space: nowrap;
+}
 /* ---------------------------------------------------------------------------
    灵动岛液态玻璃材质 (ShuoweiFu/liquid-glass-js): host 画布铺在胶囊/抽屉底下,
    岛的 CSS 玻璃背景透明化, 由 createLiquidCanvas 的 WebGL2 液态着色器透出。
@@ -22606,6 +22654,50 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 				const audioView = audioOn ? islandAudioView(hostState ? hostState.system : null) : null;
 				const audioPlaying = Boolean(audioView && audioView.playing);
 
+				// 多任务轮询切换会话时, 胶囊宽度会随会话名长短剧烈变化。先把旧标题水平
+				// 收拢到 0 宽(fade), 再让新标题从 0 弹性展开, 让胶囊宽度连续过渡而不是
+				// 一跳一跳。新标题的最终宽度由 root 里的隐藏量测副本实测(含 268px 上限)。
+				const liveTop = {
+					eyebrow: alert ? t("islandCompleted") : approvalPreview ? t("islandApprovalTitle") : questionPreview ? t("islandQuestionTitle") : shownRow ? islandStatusLabel(t, shownRow) : t("islandIdle"),
+					title: alert ? islandShort(alert.title, 26) : approvalPreview || questionPreview || (shownRow ? islandShort(shownRow.title, 30) : t("islandIdleHint")),
+					rotate: rotating ? (rotateIndex + 1) + "/" + activeRows.length : ""
+				};
+				const liveTopKey = liveTop.eyebrow + "\u0001" + liveTop.title + "\u0001" + liveTop.rotate;
+				const [shownTopCopy, setShownTopCopy] = useState(() => liveTop);
+				const [topCopyPhase, setTopCopyPhase] = useState("in");
+				const [topCopyWidth, setTopCopyWidth] = useState(null);
+				const copyMeasureRef = useRef(null);
+				const shownTopKey = shownTopCopy.eyebrow + "\u0001" + shownTopCopy.title + "\u0001" + shownTopCopy.rotate;
+				const topCopyCollapseMs = layout.animation === "off" ? 0 : layout.animation === "reduced" ? 80 : 175;
+				useEffect(() => {
+					const measure = () => {
+						const el = copyMeasureRef.current;
+						if (!el) return null;
+						const width = el.getBoundingClientRect().width;
+						return width > 0 ? Math.ceil(width) : null;
+					};
+					if (liveTopKey === shownTopKey) {
+						if (topCopyPhase !== "in") setTopCopyPhase("in");
+						const width = measure();
+						if (width !== null && width !== topCopyWidth) setTopCopyWidth(width);
+						return undefined;
+					}
+					const targetWidth = measure();
+					if (topCopyCollapseMs === 0 || targetWidth === null) {
+						setShownTopCopy(liveTop);
+						if (targetWidth !== null) setTopCopyWidth(targetWidth);
+						setTopCopyPhase("in");
+						return undefined;
+					}
+					setTopCopyPhase("out");
+					const timer = setTimeout(() => {
+						setShownTopCopy(liveTop);
+						setTopCopyWidth(targetWidth);
+						setTopCopyPhase("in");
+					}, topCopyCollapseMs);
+					return () => clearTimeout(timer);
+				}, [liveTopKey]);
+
 				const renderTopContent = () => [
 					h(
 						"span",
@@ -22621,12 +22713,27 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 					),
 					h(
 						"span",
-						{ className: "lg-island-copy" },
-						h("span", { className: "lg-island-eyebrow" }, alert ? t("islandCompleted") : approvalPreview ? t("islandApprovalTitle") : questionPreview ? t("islandQuestionTitle") : shownRow ? islandStatusLabel(t, shownRow) : t("islandIdle")),
-						h("span", { className: "lg-island-title" }, alert ? islandShort(alert.title, 26) : approvalPreview || questionPreview || (shownRow ? islandShort(shownRow.title, 30) : t("islandIdleHint")))
+						{
+							className: "lg-island-copy lg-island-copy--anim",
+							"data-phase": topCopyPhase,
+							style: topCopyPhase === "out" ? { width: "0px" } : topCopyWidth !== null ? { width: topCopyWidth + "px" } : undefined
+						},
+						h(
+							"span",
+							{
+								className: "lg-island-copy-clip",
+								style: topCopyWidth !== null ? { width: topCopyWidth + "px" } : undefined
+							},
+							h("span", { className: "lg-island-eyebrow" }, shownTopCopy.eyebrow),
+							h("span", { className: "lg-island-title" }, shownTopCopy.title)
+						)
 					),
-					rotating
-						? h("span", { className: "lg-island-rotate", "aria-label": (rotateIndex + 1) + " / " + activeRows.length }, (rotateIndex + 1) + "/" + activeRows.length)
+					rotating || shownTopCopy.rotate
+						? h(
+								"span",
+								{ className: "lg-island-rotate", "aria-label": shownTopCopy.rotate.split("/").join(" / ") },
+								shownTopCopy.rotate
+							)
 						: null,
 					badge ? h("span", { className: "lg-island-badge" }, "+" + badge) : null,
 					!expanded && !perfView && shownRow && shownRow.context && shownRow.context.used
@@ -22898,6 +23005,13 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 						}
 					},
 					h(IslandLiquidBackdrop, { expanded, panelMounted, settings, theme: surfaceTheme }),
+					// 隐藏量测副本: 始终渲染「目标」标题, 供轮询切换动画实测新标题宽度.
+					h(
+						"span",
+						{ className: "lg-island-copy lg-island-copy--measure", ref: copyMeasureRef, "aria-hidden": "true" },
+						h("span", { className: "lg-island-eyebrow" }, liveTop.eyebrow),
+						h("span", { className: "lg-island-title" }, liveTop.title)
+					),
 					h(
 						"button",
 						{

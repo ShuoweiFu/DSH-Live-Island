@@ -11107,6 +11107,54 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
+
+/* 轮询切换会话标题: 旧标题先水平收拢到 0 宽并淡出, 再让新标题从 0 弹性展开.
+   宽度由 16-island.js 实测后写在内联 style 上, 胶囊的 max-content 宽度跟着连续
+   伸缩, 不再因为长短标题切换而瞬移. */
+.lg-island-copy--anim {
+	display: flex;
+	min-width: 0;
+	overflow: hidden;
+	transition: width 0.42s var(--island-spring);
+}
+
+.lg-island-copy--anim .lg-island-copy-clip {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	flex: 0 0 auto;
+	overflow: hidden;
+	transform-origin: left center;
+	transition:
+		opacity 0.24s ease 0.03s,
+		transform 0.34s var(--island-spring);
+}
+
+.lg-island-copy--anim[data-phase="out"] {
+	transition: width 0.175s cubic-bezier(0.4, 0, 1, 1);
+}
+
+.lg-island-copy--anim[data-phase="out"] .lg-island-copy-clip {
+	opacity: 0;
+	transform: translateX(-8px) scaleX(0.94);
+	transition:
+		opacity 0.12s ease,
+		transform 0.175s ease;
+}
+
+.lg-island-copy--measure {
+	position: absolute;
+	left: 0;
+	top: 0;
+	z-index: -1;
+	visibility: hidden;
+	pointer-events: none;
+	width: max-content;
+	height: 0;
+	overflow: visible;
+	white-space: nowrap;
+}
 /* ---------------------------------------------------------------------------
    灵动岛液态玻璃材质 (ShuoweiFu/liquid-glass-js): host 画布铺在胶囊/抽屉底下,
    岛的 CSS 玻璃背景透明化, 由 createLiquidCanvas 的 WebGL2 液态着色器透出。
