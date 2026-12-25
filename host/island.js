@@ -259,14 +259,22 @@ function titleFromMessage(message) {
 }
 
 function mapTurnEndReason(reason) {
+  // DSH 0.2/0.3 emits `turn/end` with a discriminated union `{ kind, ... }`
+  // (`completed` / `max-tokens` / `error` / `aborted` / `blocked` / `interrupted`
+  // / `forked`). Older logs used bare strings or `{ error }` / `{ aborted }`.
+  const failureText = (failure) =>
+    typeof failure?.message === 'string'
+      ? failure.message
+      : (failure?.code ?? failure?.name ?? 'model failure');
+  const kind = reason && typeof reason === 'object' && typeof reason.kind === 'string' ? reason.kind : '';
+  if (kind === 'completed' || kind === 'forked') return { status: 'completed', error: null };
+  if (kind === 'max-tokens') return { status: 'completed', error: 'max-tokens' };
+  if (kind === 'error') return { status: 'failed', error: failureText(reason.error) };
+  if (kind === 'aborted' || kind === 'blocked' || kind === 'interrupted') return { status: 'cancelled', error: null };
   if (reason === 'completed') return { status: 'completed', error: null };
   if (reason === 'max-tokens') return { status: 'completed', error: 'max-tokens' };
   if (reason && typeof reason === 'object' && reason.error) {
-    const failure = reason.error;
-    return {
-      status: 'failed',
-      error: typeof failure?.message === 'string' ? failure.message : (failure?.name ?? 'model failure'),
-    };
+    return { status: 'failed', error: failureText(reason.error) };
   }
   return { status: 'cancelled', error: null };
 }

@@ -163,6 +163,27 @@ test('turn/end maps abort and max-tokens to cancelled and completed', () => {
   applySessionEvent(maxed, { type: 'turn/end', data: { turn: 1, reason: 'max-tokens' }, time: NOW }, { now: NOW });
   assert.equal(maxed.status, 'completed');
   assert.equal(maxed.error, 'max-tokens');
+
+  // Current DSH (0.2/0.3) emits discriminated TurnEndReason objects.
+  const done = recordFor('done-kind');
+  applySessionEvent(done, { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } }, time: NOW + 1 }, { now: NOW + 1 });
+  assert.equal(done.status, 'completed');
+  assert.equal(done.label, 'Completed');
+  assert.equal(done.error, null);
+
+  const maxedKind = recordFor('maxed-kind');
+  applySessionEvent(maxedKind, { type: 'turn/end', data: { turn: 1, reason: { kind: 'max-tokens' } }, time: NOW + 2 }, { now: NOW + 2 });
+  assert.equal(maxedKind.status, 'completed');
+  assert.equal(maxedKind.error, 'max-tokens');
+
+  const failedKind = recordFor('failed-kind');
+  applySessionEvent(failedKind, { type: 'turn/end', data: { turn: 1, reason: { kind: 'error', error: { message: 'rate limited', code: 'RATE_LIMIT' } } }, time: NOW + 3 }, { now: NOW + 3 });
+  assert.equal(failedKind.status, 'failed');
+  assert.equal(failedKind.error, 'rate limited');
+
+  const abortedKind = recordFor('aborted-kind');
+  applySessionEvent(abortedKind, { type: 'turn/end', data: { turn: 1, reason: { kind: 'aborted', reason: { kind: 'user' } } }, time: NOW + 4 }, { now: NOW + 4 });
+  assert.equal(abortedKind.status, 'cancelled');
 });
 
 test('priority makes pending decisions outrank failures and recency', () => {
