@@ -4499,6 +4499,8 @@
 			} catch (error) {
 				time = [now.getHours(), now.getMinutes(), now.getSeconds()].map((value) => String(value).padStart(2, "0")).join(":");
 			}
+			const hm = time.length >= 5 ? time.slice(0, 5) : time;
+			const sec = time.length >= 8 ? time.slice(6, 8) : "";
 			let date = "";
 			let weekday = "";
 			try {
@@ -4646,56 +4648,54 @@
 			const thinking = islandThinkingPhase(t, primary);
 			return h(
 				"div",
-				{ className: "li2-head li2-console", "data-open": calendarOpen || forecastOpen ? "true" : "false" },
+				{ className: "li2-head li2-console li2-console--lock", "data-open": calendarOpen || forecastOpen ? "true" : "false" },
 				h(
 					"div",
 					{ className: "li2-console-main" },
 					h(
-						"div",
-						{ className: "li2-console-clock" },
-						h(
-							"button",
-							{ type: "button", className: "li2-console-date", title: t("islandCalendar"), "aria-expanded": calendarOpen ? "true" : "false", onClick: toggleCalendar },
-							h("span", { className: "li2-cal-icon", "aria-hidden": "true" }),
-							h("span", null, date),
-							h("span", { className: "li2-console-week" }, weekday),
-							lunar ? h("em", null, "农历 " + lunar) : null
-						),
-						h(
-							"div",
-							{ className: "li2-console-time", role: "timer", "aria-label": time },
-							h("b", { className: "li2-console-time-main" }, time.slice(0, 5)),
-							time.length >= 8 ? h("span", { className: "li2-console-time-sec" }, time.slice(6, 8)) : null
-						)
+						"button",
+						{
+							type: "button",
+							className: "li2-lock-date",
+							title: t("islandCalendar"),
+							"aria-expanded": calendarOpen ? "true" : "false",
+							onClick: toggleCalendar
+						},
+						h("span", { className: "li2-cal-icon", "aria-hidden": "true" }),
+						h("span", null, date),
+						h("span", { className: "li2-console-week" }, weekday),
+						lunar ? h("em", null, "农历 " + lunar) : null
 					),
 					h(
 						"div",
-						{ className: "li2-console-stat" },
+						{ className: "li2-lock-clock", role: "timer", "aria-label": time, title: time },
+						h("b", { className: "li2-lock-hm" }, hm),
+						sec ? h("span", { className: "li2-lock-sec" }, sec) : null
+					),
+					h(
+						"div",
+						{ className: "li2-console-meta" },
 						h(
-							"div",
-							{ className: "li2-console-chips" },
-							h(
-								"span",
-								{ className: "li2-chip li2-chip--peak", "data-peak": peak ? "true" : "false", title: t("islandPeakHint") },
-								peak ? t("islandPeak") : t("islandOffPeak"),
-								peakWait ? h("em", { className: "li2-chip-wait" }, " · " + peakWait) : null
-							),
-							h("span", { className: "li2-chip li2-chip--balance", title: t("islandApiBalanceHint") }, t("islandApiBalance") + " " + (balance !== null ? islandMoney(balance, currency, lang) : "—"))
+							"span",
+							{ className: "li2-chip li2-chip--peak", "data-peak": peak ? "true" : "false", title: t("islandPeakHint") },
+							peak ? t("islandPeak") : t("islandOffPeak"),
+							peakWait ? h("em", { className: "li2-chip-wait" }, " · " + peakWait) : null
 						),
 						h(
-							"div",
-							{ className: "li2-console-weather-row" },
-							h("span", { className: "li2-console-used" }, t("islandDeckUsed") + " " + islandFormatTokens(today)),
-							weatherView
-								? h(
-										"button",
-										{ type: "button", className: "li2-weather", title: weatherView.title || t("islandWeatherForecast"), "aria-expanded": forecastOpen ? "true" : "false", onClick: toggleForecast },
-										h("i", { "aria-hidden": "true" }, weatherView.glyph),
-										h("span", null, weatherView.text),
-										h("em", { "aria-hidden": "true" }, "⌄")
-									)
-								: h("span", { className: "li2-weather li2-weather--none" }, t("islandWeatherEmpty"))
-						)
+							"span",
+							{ className: "li2-chip li2-chip--balance", title: t("islandApiBalanceHint") },
+							t("islandApiBalance") + " " + (balance !== null ? islandMoney(balance, currency, lang) : "—")
+						),
+						h("span", { className: "li2-chip li2-console-used" }, t("islandDeckUsed") + " " + islandFormatTokens(today)),
+						weatherView
+							? h(
+									"button",
+									{ type: "button", className: "li2-chip li2-weather li2-chip--weather", title: weatherView.title || t("islandWeatherForecast"), "aria-expanded": forecastOpen ? "true" : "false", onClick: toggleForecast },
+									h("i", { "aria-hidden": "true" }, weatherView.glyph),
+									h("span", null, weatherView.text),
+									h("em", { "aria-hidden": "true" }, "⌄")
+								)
+							: h("span", { className: "li2-chip li2-weather li2-weather--none li2-chip--weather" }, t("islandWeatherEmpty"))
 					)
 				),
 				h(
@@ -4710,6 +4710,36 @@
 					primary ? h("span", { className: "li2-thinking-label" }, t("islandStatusThinking") + ":") : null,
 					h("span", { className: "li2-thinking-phase" }, thinking.phase),
 					primary ? h("span", { className: "li2-thinking-conv" }, "(" + islandShort(primary.title, 30) + ")") : null
+				),
+				h(
+					"div",
+					{ className: "li2-lock-dock" },
+					h(
+						"button",
+						{
+							type: "button",
+							className: "li2-lock-orb",
+							title: t("islandCalendar"),
+							"aria-label": t("islandCalendar"),
+							"aria-expanded": calendarOpen ? "true" : "false",
+							"data-active": calendarOpen ? "true" : "false",
+							onClick: toggleCalendar
+						},
+						h("span", { className: "li2-lock-orb-icon li2-lock-orb-icon--cal", "aria-hidden": "true" }, h("span", { className: "li2-cal-icon" }))
+					),
+					h(
+						"button",
+						{
+							type: "button",
+							className: "li2-lock-orb",
+							title: t("islandWeatherForecast"),
+							"aria-label": t("islandWeatherForecast"),
+							"aria-expanded": forecastOpen ? "true" : "false",
+							"data-active": forecastOpen ? "true" : "false",
+							onClick: toggleForecast
+						},
+						h("span", { className: "li2-lock-orb-icon li2-lock-orb-icon--weather", "aria-hidden": "true" }, weatherView ? weatherView.glyph : "☁")
+					)
 				),
 				h(
 					"button",
@@ -5219,6 +5249,8 @@
 			const { t, rows, counts, focus, actions, hostState, snapshot, now, onOpen, onCollapse, onOpenPanel, applySettings, lang, approvalTimeoutMs, settings } = props;
 			const [runtimeTab, setRuntimeTab] = useState("usage");
 			const [showIdle, setShowIdle] = useState(false);
+			// 默认锁屏主视觉: 只挂 IslandConsole + 极简状态; quota/messages 才展开原 li2-body.
+			const [panelMode, setPanelMode] = useState("lock");
 			const CARD_MODE_KEY = "dsh-liquid-glass.island.cardmode.v1";
 			const [cardMode, setCardMode] = useState(() => {
 				try {
@@ -5267,6 +5299,17 @@
 				: snapshot && snapshot.phase === "idle"
 					? t("islandConnecting")
 					: t("islandOffline");
+			const lockStatus =
+				(primary ? islandStatusLabel(t, primary) + " · " + islandShort(primary.title, 20) : "") +
+				(decisionCount
+					? (primary ? " · " : "") + decisionCount + " " + t("islandAwaiting")
+					: counts.active
+						? (primary ? " · " : "") + counts.active + " " + t("islandRunning")
+						: counts.total
+							? (primary ? " · " : "") + counts.total + " " + t("islandSessions")
+							: primary
+								? ""
+								: t("islandIdle"));
 			const runningRows = [hero].concat(activeRows).filter(Boolean);
 			const renderSessionList = (items, extraClass) =>
 				items && items.length
@@ -5285,9 +5328,59 @@
 				);
 			return h(
 				"div",
-				{ className: "lg-island-panel lg-island-panel-v2", role: "dialog", "aria-label": t("islandTitle"), "data-card-mode": cardMode },
+				{ className: "lg-island-panel lg-island-panel-v2", role: "dialog", "aria-label": t("islandTitle"), "data-card-mode": cardMode, "data-panel-mode": panelMode },
 				h(IslandConsole, { hostState, primary, t, lang, hostSub, onCollapse, settings }),
-				h(
+				panelMode === "lock"
+					? h(
+							"div",
+							{ className: "li2-lock-minimal" },
+							h(
+								"div",
+								{ className: "li2-lock-minimal-row" },
+								h("span", {
+									className: "li2-lock-status-dot",
+									"data-tone": decisionCount ? "warn" : counts.active ? "active" : "idle",
+									"aria-hidden": "true"
+								}),
+								h("span", { className: "li2-lock-minimal-text" }, lockStatus)
+							),
+							h(
+								"div",
+								{ className: "li2-lock-mini-actions" },
+								h(
+									"button",
+									{ type: "button", className: "li2-lock-mini-btn", onClick: () => setPanelMode("quota") },
+									t("islandUsage")
+								),
+								h(
+									"button",
+									{ type: "button", className: "li2-lock-mini-btn", onClick: () => setPanelMode("messages") },
+									t("islandSessions")
+								)
+							)
+						)
+					: h(
+							"div",
+							{ className: "li2-panel-modes", role: "group", "aria-label": t("islandTitle") },
+							h(
+								"button",
+								{ type: "button", className: "li2-panel-mode", "data-active": panelMode === "quota" ? "true" : "false", onClick: () => setPanelMode("quota") },
+								t("islandUsage")
+							),
+							h(
+								"button",
+								{ type: "button", className: "li2-panel-mode", "data-active": panelMode === "messages" ? "true" : "false", onClick: () => setPanelMode("messages") },
+								t("islandSessions")
+							),
+							h(
+								"button",
+								{ type: "button", className: "li2-panel-mode", title: t("islandTitle"), "aria-label": t("islandTitle"), onClick: () => setPanelMode("lock") },
+								"◉"
+							)
+						),
+				panelMode === "lock"
+					? null
+					: h(
 					"div",
 					{ className: "li2-body" },
 					focusOn && focus.reminding ? h("div", { className: "li2-focus-reminder" }, h(IslandFocusCard, { focus, t, actions })) : null,
@@ -5402,7 +5495,9 @@
 						h(IslandV2Runtime, { tab: runtimeTab, onTab: setRuntimeTab, t, hostState, primary })
 					)
 				),
-				h(
+				panelMode === "lock"
+					? null
+					: h(
 					"div",
 					{ className: "li2-foot" },
 					h(
