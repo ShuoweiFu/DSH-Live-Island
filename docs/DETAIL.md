@@ -76,3 +76,14 @@
 - **Range**：`sendBackgroundImage()` 处理 `Range: bytes=…` 返回 206 + `Content-Range` / `Accept-Ranges: bytes`（DSH 路由与桌面回环共用），保证视频循环播放与内部 seek；`GET /liquid-glass/island/background/image` 同时返回图片/视频。
 - **裁切选择器**：视频壁纸用 `<video>` 预览（静音循环），拖动/滚轮逻辑与图片一致。
 - 实测：2 秒 640×360 测试 MP4（16KB）通过 mock 桌面页加载，`readyState=4`、`paused=false`、`currentTime` 持续前进并循环；收起胶囊 497×38 与展开 640×359 均正确铺放，标题轮询宽度变化时视频/暗层同步跟随。
+
+## 锁屏风时钟、峰谷时倒计时、隐藏壁纸桥接、官网悬停预览（v.26.12.25）
+
+- **锁屏风时钟**：展开面板 `.li2-console-clock` 改为日期在上、时间在下；`HH:MM` 用 `li2-console-time-main`（58px / 字重 200 / 纵向 `scaleY(1.1)` / 渐变玻璃 `background-clip:text`），秒数用小号 `li2-console-time-sec`；浅色主题切深色渐变。参考用户提供的 iPhone 锁屏图。
+- **峰谷时**：`islandPeakSchedule(date)` 返回 `{peak, nextMinutes}`（北京时间：工作日 00:30–08:30 与周末全天谷时；周五 23:xx → 周六 00:00 转谷时；周末 → 周一 00:30 转峰时；工作日 00:00–00:30 为峰时）；`islandPeakWaitText()` 输出 `21m` / `3h55m`。chip 显示 `峰时/谷时 · 倒计时`，title/提示文案用新增 `islandPeakHint`（八语 +1 键，727→728）。
+- **隐藏桥接 DSH-Wallpaper-Engine**：仅当材质为「自定义壁纸」且未上传任何文件时启用（设置里不新增任何项、不出现文案）：
+  - `IslandLiquidBackdrop` 每 700ms 检测页面：① 完整 DSH-Theme-Engine 的 Web 壁纸 `iframe.lg-web-frame`（`html[data-lg-web=on]`）；② `DSH-Wallpaper-Engine` (elysia) 的 `.we-layer` / `body[data-we-wallpaper]`（Scene/Web/Video）；③ 完整引擎的实时 `canvas[data-liquid-glass]`（内置液态玻璃、Wallpaper Engine Scene 经 WebWallGL 合成、Video/图片）。
+  - Canvas/Video/Image 源：在 host 内建 2D 镜像画布，每 ~33ms `drawImage` 按 cover 裁切缩放绘制（`islandWallpaperRects`），并暂停 liquid-glass-js canvas；Web 源：在 host 内镜像同源 `iframe`（sandbox 一致、转发 `wpProps`），叠 22% 压暗。
+  - 恢复/卸载时清理桥接层、清空类名并恢复 liquid 渲染；主题引擎不存在时保持原极光/液态回退。
+  - 浏览器验证：注入 fake `canvas[data-liquid-glass]` 外部实时画布后，收起胶囊 472×38 / 展开 640×665 均镜像出实时像素（`lg-island-liquid-host--bridge-canvas`，liquid canvas `display:none`）；注入 `iframe.lg-web-frame` 后 `--bridge-web` 镜像 iframe 正常显示。
+- **官网预览悬停展开**（`site/index.html`）：`.mock-wrap` 预留高度，面板绝对定位 `top:50px`；默认透明隐藏，`:hover` / `:focus-within` 时展开（0.42s 弹簧）；移开收起；`@media (hover:none)` 与窄屏直接展示面板；无点击弹窗。

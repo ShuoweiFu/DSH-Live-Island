@@ -8,7 +8,7 @@
 		// the same endpoints the original bundled island used (see host/island.js).
 		const API = "/liquid-glass";
 		/** Bumped by scripts/build-client.mjs with the wall clock. */
-		const CLIENT_BUILD = "v.26.12.25.001308";
+		const CLIENT_BUILD = "v.26.12.25.200612";
 		/** Shared with Theme Engine so an existing island configuration keeps working. */
 		const STORAGE_KEY = "dsh-liquid-glass.settings.v3";
 		/** Selected locale tag; kept in sync by apply() so uiT() has a copy. */
@@ -250,6 +250,7 @@
 			islandDeckScroll: "Scrollen zum Wechseln",
 			islandPeak: "Spitzenzeit",
 			islandOffPeak: "Nebenzeit",
+			islandPeakHint: "Beijing-Zeit: Werktags 00:30–08:30 und Wochenenden sind Off-Peak, sonst Peak; die Zahl zählt bis zum nächsten Wechsel.",
 			islandApiBalance: "API-Guthaben",
 			islandApiBalanceHint: "Keine Guthabenquelle konfiguriert; zeigt —",
 			islandDiffTitle: "Änderungsdetails",
@@ -982,6 +983,7 @@
 			islandDeckScroll: "Desliza para cambiar",
 			islandPeak: "Hora punta",
 			islandOffPeak: "Fuera de punta",
+			islandPeakHint: "Hora de Pekín: entre semana 00:30–08:30 y fines de semana son valle; el resto es punta; el número indica el tiempo hasta el próximo cambio.",
 			islandApiBalance: "Saldo de API",
 			islandApiBalanceHint: "Sin fuente de saldo; muestra —",
 			islandDiffTitle: "Detalles del cambio",
@@ -1713,6 +1715,7 @@
 			islandDeckScroll: "Faites défiler pour changer",
 			islandPeak: "Heure pleine",
 			islandOffPeak: "Heure creuse",
+			islandPeakHint: "Heure de Pékin : en semaine 00:30–08:30 et le week-end sont creux, sinon pointe ; le nombre indique le temps avant le prochain changement.",
 			islandApiBalance: "Solde API",
 			islandApiBalanceHint: "Aucune source de solde configurée ; affiche —",
 			islandDiffTitle: "Détails du changement",
@@ -2444,6 +2447,7 @@
 			islandDeckScroll: "スクロールで切替",
 			islandPeak: "ピーク",
 			islandOffPeak: "オフピーク",
+			islandPeakHint: "北京時間：平日 00:30–08:30 と週末終日がオフピーク、それ以外はピーク。数字は次回切替までの時間です。",
 			islandApiBalance: "API残高",
 			islandApiBalanceHint: "残高ソース未設定のため — 表示",
 			islandDiffTitle: "変更内容",
@@ -3175,6 +3179,7 @@
 			islandDeckScroll: "Role para trocar",
 			islandPeak: "Pico",
 			islandOffPeak: "Fora de pico",
+			islandPeakHint: "Horário de Pequim: dias úteis 00:30–08:30 e fins de semana são fora de pico, o resto é pico; o número indica o tempo até a próxima mudança.",
 			islandApiBalance: "Saldo da API",
 			islandApiBalanceHint: "Sem fonte de saldo; mostra —",
 			islandDiffTitle: "Detalhes da alteração",
@@ -3907,6 +3912,7 @@
 			islandDeckScroll: "Прокрутите для переключения",
 			islandPeak: "Пик",
 			islandOffPeak: "Вне пика",
+			islandPeakHint: "Пекинское время: по будням 00:30–08:30 и все выходные — льготный период, остальное — пик; число показывает время до следующего переключения.",
 			islandApiBalance: "Баланс API",
 			islandApiBalanceHint: "Источник баланса не настроен; показано —",
 			islandDiffTitle: "Детали изменения",
@@ -4638,6 +4644,7 @@
 			islandDeckScroll: "滚动切换",
 			islandPeak: "峰时",
 			islandOffPeak: "谷时",
+			islandPeakHint: "按北京时间：工作日 00:30–08:30 与周末全天为谷时，其余为峰时；数字是距下次切换的时间。",
 			islandApiBalance: "API 余额",
 			islandApiBalanceHint: "余额来源未配置，显示为 —",
 			islandDiffTitle: "改动详情",
@@ -5370,6 +5377,7 @@
 			islandDeckScroll: "Scroll to switch",
 			islandPeak: "Peak",
 			islandOffPeak: "Off-peak",
+			islandPeakHint: "Beijing time: weekdays 00:30–08:30 and weekends are off-peak, everything else is peak; the timer counts down to the next switch.",
 			islandApiBalance: "API balance",
 			islandApiBalanceHint: "No balance source configured; shows —",
 			islandDiffTitle: "Change details",
@@ -17443,6 +17451,122 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 	color: #fff;
 }
 
+/* ---------------------------------------------------------------------------
+   锁屏风时钟: 日期在时间上方, 大号细体 -> 纵向拉伸的渐变玻璃数字 (抄参考图)
+--------------------------------------------------------------------------- */
+.lg-island-panel-v2 .li2-console-clock {
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+}
+
+.lg-island-panel-v2 .li2-console-clock > .li2-console-date {
+	order: 0;
+	padding: 0 5px;
+	margin-left: -5px;
+}
+
+.lg-island-panel-v2 .li2-console-clock .li2-console-time {
+	order: 1;
+	display: flex;
+	align-items: flex-end;
+	gap: 6px;
+	min-width: 0;
+}
+
+.lg-island-panel-v2 .li2-console-clock .li2-console-time-main {
+	display: block;
+	flex: 0 0 auto;
+	font-family: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", var(--dsw-font-sans, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif);
+	font-size: 58px;
+	font-weight: 200;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.035em;
+	line-height: 0.86;
+	padding-right: 3px;
+	background: linear-gradient(165deg, #ffffff 2%, #f1f6ff 30%, #c2dcff 62%, #ead6ff 100%);
+	-webkit-background-clip: text;
+	background-clip: text;
+	-webkit-text-fill-color: transparent;
+	color: transparent;
+	filter: drop-shadow(0 3px 14px rgba(108, 158, 255, 0.32));
+	transform: scaleY(1.1);
+	transform-origin: left bottom;
+}
+
+.lg-island-panel-v2 .li2-console-clock .li2-console-time-sec {
+	flex: 0 0 auto;
+	margin-bottom: 2px;
+	font-family: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", var(--dsw-font-sans, sans-serif);
+	font-size: 17px;
+	font-weight: 300;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0;
+	line-height: 1;
+	color: var(--island-ink-2);
+	opacity: 0.72;
+	transform: translateY(-3px);
+}
+
+.lg-island-root[data-material][data-theme="light"] .lg-island-panel-v2 .li2-console-clock .li2-console-time-main,
+.lg-island-root[data-theme="light"] .lg-island-panel-v2 .li2-console-clock .li2-console-time-main {
+	background: linear-gradient(165deg, #172136 0%, #2d4a7e 36%, #4c72bd 64%, #7050aa 100%);
+	-webkit-background-clip: text;
+	background-clip: text;
+	-webkit-text-fill-color: transparent;
+	color: transparent;
+	filter: drop-shadow(0 2px 10px rgba(74, 104, 170, 0.22));
+}
+
+.lg-island-panel-v2 .li2-chip-wait {
+	font-style: normal;
+	opacity: 0.72;
+}
+
+@media (max-width: 430px) {
+	.lg-island-panel-v2 .li2-console-clock .li2-console-time-main {
+		font-size: 44px;
+	}
+
+	.lg-island-panel-v2 .li2-console-clock .li2-console-time-sec {
+		font-size: 14px;
+	}
+}
+
+/* ---------------------------------------------------------------------------
+   隐藏桥接: 自定义壁纸未上传文件且完整 DSH-Theme-Engine 在场时, 镜像其
+   DSH-Wallpaper-Engine / 液态玻璃的实时画面 (Scene / Web / Video).
+--------------------------------------------------------------------------- */
+.lg-island-liquid-host > .lg-island-custom-bridge-canvas,
+.lg-island-liquid-host > .lg-island-custom-bridge-frame {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	display: none;
+	max-width: none;
+	border: 0;
+	border-radius: inherit;
+	pointer-events: none;
+	background: transparent;
+}
+
+.lg-island-liquid-host--bridge-canvas > .lg-island-custom-bridge-canvas {
+	display: block;
+}
+
+.lg-island-liquid-host--bridge-web > .lg-island-custom-bridge-frame {
+	display: block;
+}
+
+.lg-island-liquid-host--bridge-canvas > .lg-island-custom-image,
+.lg-island-liquid-host--bridge-canvas > .lg-island-custom-video,
+.lg-island-liquid-host--bridge-web > .lg-island-custom-image,
+.lg-island-liquid-host--bridge-web > .lg-island-custom-video {
+	display: none !important;
+}
+
 `;
 
 		/**
@@ -17600,6 +17724,11 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 				onVis: null,
 				img: null,
 				video: null,
+				bridgeCanvas: null,
+				bridgeFrame: null,
+				bridgeKind: "",
+				bridgeActive: false,
+				bridgeReady: false,
 				dim: null,
 				bgReady: false,
 				customActive: false,
@@ -17633,12 +17762,19 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 				const mat = viewRef.current.material;
 				return Boolean(mat && mat.background && mat.background.kind === "video");
 			};
+			// 隐藏功能: 材质选「自定义壁纸」但还没上传文件时, 若完整 DSH-Theme-Engine
+			// (含 DSH-Wallpaper-Engine 的 Scene / Web / Video) 在场, 直接镜像它的实时画面.
+			const isBridgeWanted = () => {
+				const mat = viewRef.current.material;
+				return Boolean(mat && mat.mode === "custom" && !(mat.background && mat.background.present));
+			};
+			const isBridgeActive = () => Boolean(stateRef.current.bridgeActive && isBridgeWanted());
 			const syncPause = () => {
 				const st = stateRef.current;
 				const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
 				if (st.renderer && typeof st.renderer.setPaused === "function") {
 					try {
-						st.renderer.setPaused("custom-bg", isCustomActive());
+						st.renderer.setPaused("custom-bg", isCustomActive() || isBridgeActive());
 						st.renderer.setPaused("hidden", hidden);
 					} catch (error) {
 						/* optional */
@@ -17666,13 +17802,14 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 				if (typeof document === "undefined") return;
 				const root = document.querySelector(".lg-island-root");
 				if (!root) return;
-				const on = Boolean(st.liquidOn || (isCustomActive() && st.bgReady));
+				const on = Boolean(st.liquidOn || (isCustomActive() && st.bgReady) || (isBridgeActive() && st.bridgeReady));
 				if (root.classList) root.classList.toggle("lg-island-liquid-on", on);
 			};
 			// 自定义壁纸: 把图片/视频按等比缩放 + 裁切中心铺进 host, 并叠一层可按压暗
 			const layoutCustom = () => {
 				const st = stateRef.current;
 				const host = hostRef.current;
+				if (isBridgeActive()) return;
 				const video = isCustomVideo() ? st.video : null;
 				const media = video || st.img;
 				if (!host || !media) return;
@@ -17717,10 +17854,18 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 				const root = typeof document !== "undefined" ? document.querySelector(".lg-island-root") : null;
 				if (!root) return;
 				const view = viewRef.current;
-				const custom = isCustomActive() ? " lg-island-liquid-host--custom" : "";
+				const st = stateRef.current;
+				const bridgeOn = isBridgeActive();
+				const customOn = isCustomActive() || bridgeOn;
+				const custom = customOn ? " lg-island-liquid-host--custom" : "";
 				const mediaClass = isCustomActive() && isCustomVideo() ? " lg-island-liquid-host--media-video" : "";
+				const bridgeClass = bridgeOn
+					? st.bridgeKind === "web"
+						? " lg-island-liquid-host--bridge-web"
+						: " lg-island-liquid-host--bridge-canvas"
+					: "";
 				const setPart = (part) => {
-					host.className = "lg-island-liquid-host lg-island-liquid-host--" + part + custom + mediaClass;
+					host.className = "lg-island-liquid-host lg-island-liquid-host--" + part + custom + mediaClass + bridgeClass;
 				};
 				const attach = (parent, part) => {
 					setPart(part);
@@ -17779,11 +17924,18 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 				bgVideo.preload = "auto";
 				bgVideo.style.opacity = "0";
 				host.appendChild(bgVideo);
+				// 隐藏桥接: 镜像完整 DSH-Theme-Engine / DSH-Wallpaper-Engine 的实时画面.
+				const bridgeCanvas = document.createElement("canvas");
+				bridgeCanvas.className = "lg-island-custom-bridge-canvas";
+				bridgeCanvas.setAttribute("aria-hidden", "true");
+				bridgeCanvas.style.opacity = "0";
+				host.appendChild(bridgeCanvas);
 				const bgDim = document.createElement("span");
 				bgDim.className = "lg-island-custom-dim";
 				host.appendChild(bgDim);
 				st.img = bgImg;
 				st.video = bgVideo;
+				st.bridgeCanvas = bridgeCanvas;
 				st.dim = bgDim;
 				const source = document.createElement("canvas");
 				source.width = 512;
@@ -17891,6 +18043,10 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 						}
 					}
 					st.video = null;
+					st.bridgeCanvas = null;
+					st.bridgeKind = "";
+					st.bridgeActive = false;
+					st.bridgeReady = false;
 					st.dim = null;
 					const root = document.querySelector(".lg-island-root");
 					if (root && root.classList) root.classList.remove("lg-island-liquid-on");
@@ -18006,6 +18162,301 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 					img.removeEventListener("error", onError);
 				};
 			}, [customBgActive, customBgRev, customBgKind]);
+
+			// 隐藏桥接: 未上传自定义壁纸文件时, 自动镜像完整 DSH-Theme-Engine /
+			// DSH-Wallpaper-Engine 的实时壁纸 (Scene / Web / Video / 内置液态玻璃),
+			// 不在任何设置里暴露.
+			const bridgeWanted = Boolean(material && material.mode === "custom" && !(material.background && material.background.present));
+			const bridgeConfigKey = JSON.stringify({
+				theme,
+				weId: (settings && settings.weId) || "",
+				webPath: (settings && settings.webPath) || "",
+				wpProps: (settings && settings.wpProps) || {}
+			});
+			useEffect(() => {
+				const st = stateRef.current;
+				const host = hostRef.current;
+				if (!host) return undefined;
+				let stopped = false;
+				let raf = 0;
+				let pollTimer = 0;
+				let lastDraw = 0;
+				let webFrame = null;
+				let webSrc = "";
+				let currentMedia = null;
+
+				const refreshClasses = () => {
+					if (!host.classList) return;
+					const active = Boolean(st.bridgeActive && isBridgeWanted());
+					host.classList.toggle("lg-island-liquid-host--bridge-canvas", active && st.bridgeKind === "canvas");
+					host.classList.toggle("lg-island-liquid-host--bridge-web", active && st.bridgeKind === "web");
+					host.classList.toggle("lg-island-liquid-host--custom", active || isCustomActive());
+				};
+				const setDim = (full, alpha) => {
+					const dim = st.dim;
+					if (!dim) return;
+					if (!full) return;
+					dim.style.left = "0px";
+					dim.style.top = "0px";
+					dim.style.width = "100%";
+					dim.style.height = "100%";
+					dim.style.background =
+						(viewRef.current.theme === "light" ? "rgba(248,250,255," : "rgba(8,11,18,") + Number(alpha).toFixed(3) + ")";
+				};
+				const stopRaf = () => {
+					if (raf && typeof cancelAnimationFrame === "function") {
+						try {
+							cancelAnimationFrame(raf);
+						} catch (error) {
+							/* ignore */
+						}
+					}
+					raf = 0;
+				};
+				const teardown = () => {
+					stopRaf();
+					if (webFrame && webFrame.parentNode) webFrame.parentNode.removeChild(webFrame);
+					webFrame = null;
+					webSrc = "";
+					currentMedia = null;
+					if (st.bridgeCanvas) {
+						st.bridgeCanvas.style.opacity = "0";
+						try {
+							const ctx = st.bridgeCanvas.getContext("2d");
+							if (ctx) ctx.clearRect(0, 0, st.bridgeCanvas.width, st.bridgeCanvas.height);
+						} catch (error) {
+							/* ignore */
+						}
+					}
+					st.bridgeActive = false;
+					st.bridgeReady = false;
+					st.bridgeKind = "";
+					if (host.classList) {
+						host.classList.remove("lg-island-liquid-host--bridge-canvas", "lg-island-liquid-host--bridge-web");
+						host.classList.toggle("lg-island-liquid-host--custom", isCustomActive());
+					}
+					syncPause();
+					syncLiquidOn();
+				};
+				const postWebProps = () => {
+					if (!webFrame || !webFrame.contentWindow) return;
+					const s = viewRef.current.settings || {};
+					const key = String(s.weId || s.webPath || "");
+					const props = (s.wpProps && typeof s.wpProps === "object" && s.wpProps[key]) || {};
+					try {
+						webFrame.contentWindow.postMessage({ __lg: "props", props }, "*");
+					} catch (error) {
+						/* cross-origin sandbox */
+					}
+				};
+				const activateWeb = (frameEl) => {
+					const src = frameEl && frameEl.getAttribute ? frameEl.getAttribute("src") || "" : "";
+					if (!src || src === "about:blank") return false;
+					if (webFrame && webSrc !== src) {
+						if (webFrame.parentNode) webFrame.parentNode.removeChild(webFrame);
+						webFrame = null;
+						webSrc = "";
+					}
+					if (!webFrame) {
+						const iframe = document.createElement("iframe");
+						iframe.className = "lg-island-custom-bridge-frame";
+						iframe.setAttribute("sandbox", "allow-scripts allow-pointer-lock");
+						iframe.setAttribute("referrerpolicy", "no-referrer");
+						iframe.setAttribute("tabindex", "-1");
+						iframe.setAttribute("aria-hidden", "true");
+						iframe.addEventListener("load", () => {
+							if (stopped) return;
+							postWebProps();
+							setTimeout(postWebProps, 250);
+							setTimeout(postWebProps, 1200);
+						});
+						host.insertBefore(iframe, st.dim || null);
+						webFrame = iframe;
+						webSrc = src;
+						iframe.src = src;
+					}
+					st.bridgeKind = "web";
+					st.bridgeActive = true;
+					st.bridgeReady = true;
+					if (st.bridgeCanvas) st.bridgeCanvas.style.opacity = "0";
+					refreshClasses();
+					setDim(true, 0.22);
+					syncPause();
+					syncLiquidOn();
+					return true;
+				};
+				const mediaSize = (media) => {
+					if (!media) return { w: 0, h: 0 };
+					const tag = media.tagName ? media.tagName.toUpperCase() : "";
+					if (tag === "VIDEO") return { w: Number(media.videoWidth) || 0, h: Number(media.videoHeight) || 0 };
+					if (tag === "IMG") return { w: Number(media.naturalWidth) || 0, h: Number(media.naturalHeight) || 0 };
+					return { w: Number(media.width) || 0, h: Number(media.height) || 0 };
+				};
+				const drawOnce = () => {
+					const media = currentMedia;
+					const hostEl = hostRef.current;
+					const canvas = st.bridgeCanvas;
+					if (!media || !hostEl || !canvas) return;
+					const dpr = Math.min(2, (typeof window !== "undefined" && window.devicePixelRatio) || 1);
+					const w = Math.max(1, Math.round((hostEl.clientWidth || 0) * dpr));
+					const h = Math.max(1, Math.round((hostEl.clientHeight || 0) * dpr));
+					const size = mediaSize(media);
+					if (!size.w || !size.h || !hostEl.clientWidth || !hostEl.clientHeight) return;
+					if (canvas.width !== w || canvas.height !== h) {
+						canvas.width = w;
+						canvas.height = h;
+					}
+					const ctx = canvas.getContext("2d");
+					if (!ctx) return;
+					const rect = islandWallpaperRects(size.w, size.h, w, h, "cover", 0.5, 0.5, 1);
+					try {
+						ctx.clearRect(0, 0, w, h);
+						ctx.drawImage(media, rect.sx, rect.sy, rect.sw, rect.sh, rect.x, rect.y, rect.w, rect.h);
+						if (canvas.style.opacity !== "1") canvas.style.opacity = "1";
+						if (!st.bridgeActive || st.bridgeKind !== "canvas") {
+							st.bridgeKind = "canvas";
+							st.bridgeActive = true;
+							st.bridgeReady = true;
+							refreshClasses();
+							syncPause();
+						} else if (!st.bridgeReady) {
+							st.bridgeReady = true;
+						}
+						setDim(true, 0.32);
+						syncLiquidOn();
+					} catch (error) {
+						/* tainted / lost source: leave the fallback glass visible */
+					}
+				};
+				const tick = (ts) => {
+					if (stopped) return;
+					if (!lastDraw || ts - lastDraw >= 28) {
+						lastDraw = ts;
+						drawOnce();
+					}
+					raf = requestAnimationFrame(tick);
+				};
+				const activateMedia = (media) => {
+					const size = mediaSize(media);
+					if (!size.w || !size.h) return false;
+					currentMedia = media;
+					st.bridgeKind = "canvas";
+					st.bridgeActive = true;
+					st.bridgeReady = true;
+					if (st.bridgeCanvas) st.bridgeCanvas.style.opacity = "1";
+					refreshClasses();
+					if (typeof requestAnimationFrame === "function") {
+						if (!raf) {
+							lastDraw = 0;
+							raf = requestAnimationFrame(tick);
+						}
+					} else {
+						drawOnce();
+					}
+					syncPause();
+					syncLiquidOn();
+					return true;
+				};
+				const visibleStyle = (el) => {
+					try {
+						const cs = getComputedStyle(el);
+						return !(cs.display === "none" || cs.visibility === "hidden");
+					} catch (error) {
+						return true;
+					}
+				};
+				const findSource = () => {
+					if (typeof document === "undefined") return null;
+					const html = document.documentElement;
+					// 1) DSH-Theme-Engine 的 Web 壁纸 iframe
+					if (html && html.dataset && html.dataset.lgWeb === "on") {
+						const frame = document.querySelector("iframe.lg-web-frame");
+						if (frame && !frame.closest(".lg-island-root")) return { kind: "web", frame };
+					}
+					// 2) DSH-Wallpaper-Engine (elysia) 的壁纸层
+					const layers = document.querySelectorAll(".we-layer");
+					for (let i = layers.length - 1; i >= 0; i -= 1) {
+						const layer = layers[i];
+						if (!layer || layer.closest(".lg-island-root") || !visibleStyle(layer)) continue;
+						const iframe = layer.querySelector("iframe");
+						if (iframe) {
+							const src = iframe.getAttribute("src");
+							if (src && src !== "about:blank") return { kind: "web", frame: iframe };
+						}
+						const media = layer.querySelector("video, canvas, img");
+						if (media) return { kind: "media", media };
+					}
+					if (document.body && document.body.hasAttribute && document.body.hasAttribute("data-we-wallpaper")) {
+						const candidates = document.querySelectorAll(
+							"body > iframe, body > canvas, body > video, [data-we-layer] canvas, [data-we-layer] video, [data-we-layer] img, [data-we-layer] iframe"
+						);
+						for (let i = candidates.length - 1; i >= 0; i -= 1) {
+							const el = candidates[i];
+							if (!el || el.closest(".lg-island-root")) continue;
+							if (el.classList && el.classList.contains("lg-web-frame")) continue;
+							if (!visibleStyle(el)) continue;
+							if (el.tagName === "IFRAME") {
+								const src = el.getAttribute("src");
+								if (src && src !== "about:blank") return { kind: "web", frame: el };
+							} else {
+								return { kind: "media", media: el };
+							}
+						}
+					}
+					// 3) DSH-Theme-Engine 的实时 canvas (内置液态玻璃 / Wallpaper Engine Scene / Video)
+					const canvases = document.querySelectorAll("canvas[data-liquid-glass]");
+					for (let i = 0; i < canvases.length; i += 1) {
+						const canvas = canvases[i];
+						if (canvas.closest(".lg-island-root")) continue;
+						if (!canvas.width || !canvas.height) continue;
+						try {
+							const cs = getComputedStyle(canvas);
+							if (cs.display === "none" || Number(cs.opacity) < 0.05) continue;
+						} catch (error) {
+							/* ignore */
+						}
+						return { kind: "media", media: canvas };
+					}
+					return null;
+				};
+				const apply = () => {
+					if (stopped) return;
+					const found = findSource();
+					if (!found) {
+						if (st.bridgeActive || currentMedia || webFrame) teardown();
+						return;
+					}
+					if (found.kind === "web") {
+						if (currentMedia) {
+							currentMedia = null;
+							stopRaf();
+						}
+						if (!activateWeb(found.frame)) {
+							if (st.bridgeActive) teardown();
+						}
+						return;
+					}
+					if (webFrame) {
+						if (webFrame.parentNode) webFrame.parentNode.removeChild(webFrame);
+						webFrame = null;
+						webSrc = "";
+					}
+					const changed = currentMedia !== found.media;
+					currentMedia = found.media;
+					if (changed || !st.bridgeActive) activateMedia(found.media);
+				};
+				if (bridgeWanted) {
+					apply();
+					pollTimer = setInterval(apply, 700);
+				} else {
+					teardown();
+				}
+				return () => {
+					stopped = true;
+					if (pollTimer) clearInterval(pollTimer);
+					teardown();
+				};
+			}, [bridgeWanted, bridgeConfigKey]);
 
 			useEffect(() => {
 				placeHost();
@@ -22016,6 +22467,54 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 			}
 		}
 
+		/** 峰谷时 + 距下次切换的分钟数（按北京时间；周末全天谷时）。 */
+		function islandPeakSchedule(date) {
+			const at = date && typeof date.getTime === "function" ? date : new Date();
+			try {
+				const parts = new Intl.DateTimeFormat("en-GB", {
+					timeZone: "Asia/Shanghai",
+					weekday: "short",
+					hour: "2-digit",
+					minute: "2-digit",
+					second: "2-digit",
+					hourCycle: "h23"
+				}).formatToParts(at);
+				const pick = (type) => parts.find((part) => part.type === type)?.value || "";
+				const weekday = pick("weekday");
+				const index = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 }[weekday];
+				if (index === undefined) return { peak: islandPeakNow(at), nextMinutes: 0 };
+				const total = Number(pick("hour")) * 60 + Number(pick("minute")) + Number(pick("second")) / 60;
+				const weekend = index >= 5;
+				const offPeak = weekend || (total >= 30 && total < 510);
+				let until = 0;
+				if (weekend) {
+					// 周末全天谷时 -> 周一 00:30 转峰时
+					until = (index === 5 ? 2 : 1) * 1440 + 30 - total;
+				} else if (total < 30) {
+					until = 30 - total;
+				} else if (total < 510) {
+					until = 510 - total;
+				} else if (index === 4) {
+					// 周五 -> 周六 00:00 起周末全天谷时
+					until = 1440 - total;
+				} else {
+					until = 1440 + 30 - total;
+				}
+				return { peak: !offPeak, nextMinutes: Math.max(1, Math.ceil(until)) };
+			} catch (error) {
+				return { peak: islandPeakNow(at), nextMinutes: 0 };
+			}
+		}
+
+		function islandPeakWaitText(minutes) {
+			const total = Math.max(0, Math.round(Number(minutes) || 0));
+			if (!total) return "";
+			if (total < 60) return total + "m";
+			const hours = Math.floor(total / 60);
+			const rest = total % 60;
+			return hours + "h" + (rest ? String(rest).padStart(2, "0") + "m" : "");
+		}
+
 		function islandWeatherGlyph(code, isDay) {
 			const value = Number(code);
 			if (!Number.isFinite(value)) return "·";
@@ -22504,7 +23003,9 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 						? Number(balanceRaw.amount)
 						: null;
 			const currency = (balanceRaw && typeof balanceRaw === "object" && balanceRaw.currency) || (hostState && hostState.currency) || "CNY";
-			const peak = islandPeakNow(now);
+			const peakSchedule = islandPeakSchedule(now);
+			const peak = peakSchedule.peak;
+			const peakWait = islandPeakWaitText(peakSchedule.nextMinutes);
 			const todayKey = islandDateKey(now);
 			const selected = selectedDay || todayKey;
 			const calendarKey = islandDateKey(calendarMonth) + "|" + lang;
@@ -22635,14 +23136,19 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 					h(
 						"div",
 						{ className: "li2-console-clock" },
-						h("b", null, time),
 						h(
 							"button",
 							{ type: "button", className: "li2-console-date", title: t("islandCalendar"), "aria-expanded": calendarOpen ? "true" : "false", onClick: toggleCalendar },
 							h("span", { className: "li2-cal-icon", "aria-hidden": "true" }),
-								h("span", null, date),
+							h("span", null, date),
 							h("span", { className: "li2-console-week" }, weekday),
 							lunar ? h("em", null, "农历 " + lunar) : null
+						),
+						h(
+							"div",
+							{ className: "li2-console-time", role: "timer", "aria-label": time },
+							h("b", { className: "li2-console-time-main" }, time.slice(0, 5)),
+							time.length >= 8 ? h("span", { className: "li2-console-time-sec" }, time.slice(6, 8)) : null
 						)
 					),
 					h(
@@ -22651,7 +23157,12 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 						h(
 							"div",
 							{ className: "li2-console-chips" },
-							h("span", { className: "li2-chip li2-chip--peak", "data-peak": peak ? "true" : "false" }, peak ? t("islandPeak") : t("islandOffPeak")),
+							h(
+								"span",
+								{ className: "li2-chip li2-chip--peak", "data-peak": peak ? "true" : "false", title: t("islandPeakHint") },
+								peak ? t("islandPeak") : t("islandOffPeak"),
+								peakWait ? h("em", { className: "li2-chip-wait" }, " · " + peakWait) : null
+							),
 							h("span", { className: "li2-chip li2-chip--balance", title: t("islandApiBalanceHint") }, t("islandApiBalance") + " " + (balance !== null ? islandMoney(balance, currency, lang) : "—"))
 						),
 						h(

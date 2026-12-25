@@ -111,6 +111,7 @@
 			islandDeckScroll: "Faites défiler pour changer",
 			islandPeak: "Heure pleine",
 			islandOffPeak: "Heure creuse",
+			islandPeakHint: "Heure de Pékin : en semaine 00:30–08:30 et le week-end sont creux, sinon pointe ; le nombre indique le temps avant le prochain changement.",
 			islandApiBalance: "Solde API",
 			islandApiBalanceHint: "Aucune source de solde configurée ; affiche —",
 			islandDiffTitle: "Détails du changement",

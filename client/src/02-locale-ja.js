@@ -111,6 +111,7 @@
 			islandDeckScroll: "スクロールで切替",
 			islandPeak: "ピーク",
 			islandOffPeak: "オフピーク",
+			islandPeakHint: "北京時間：平日 00:30–08:30 と週末終日がオフピーク、それ以外はピーク。数字は次回切替までの時間です。",
 			islandApiBalance: "API残高",
 			islandApiBalanceHint: "残高ソース未設定のため — 表示",
 			islandDiffTitle: "変更内容",

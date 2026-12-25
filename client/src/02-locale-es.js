@@ -111,6 +111,7 @@
 			islandDeckScroll: "Desliza para cambiar",
 			islandPeak: "Hora punta",
 			islandOffPeak: "Fuera de punta",
+			islandPeakHint: "Hora de Pekín: entre semana 00:30–08:30 y fines de semana son valle; el resto es punta; el número indica el tiempo hasta el próximo cambio.",
 			islandApiBalance: "Saldo de API",
 			islandApiBalanceHint: "Sin fuente de saldo; muestra —",
 			islandDiffTitle: "Detalles del cambio",

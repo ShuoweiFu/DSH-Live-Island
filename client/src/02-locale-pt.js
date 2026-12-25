@@ -111,6 +111,7 @@
 			islandDeckScroll: "Role para trocar",
 			islandPeak: "Pico",
 			islandOffPeak: "Fora de pico",
+			islandPeakHint: "Horário de Pequim: dias úteis 00:30–08:30 e fins de semana são fora de pico, o resto é pico; o número indica o tempo até a próxima mudança.",
 			islandApiBalance: "Saldo da API",
 			islandApiBalanceHint: "Sem fonte de saldo; mostra —",
 			islandDiffTitle: "Detalhes da alteração",

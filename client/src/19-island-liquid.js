@@ -104,6 +104,11 @@
 				onVis: null,
 				img: null,
 				video: null,
+				bridgeCanvas: null,
+				bridgeFrame: null,
+				bridgeKind: "",
+				bridgeActive: false,
+				bridgeReady: false,
 				dim: null,
 				bgReady: false,
 				customActive: false,
@@ -137,12 +142,19 @@
 				const mat = viewRef.current.material;
 				return Boolean(mat && mat.background && mat.background.kind === "video");
 			};
+			// 隐藏功能: 材质选「自定义壁纸」但还没上传文件时, 若完整 DSH-Theme-Engine
+			// (含 DSH-Wallpaper-Engine 的 Scene / Web / Video) 在场, 直接镜像它的实时画面.
+			const isBridgeWanted = () => {
+				const mat = viewRef.current.material;
+				return Boolean(mat && mat.mode === "custom" && !(mat.background && mat.background.present));
+			};
+			const isBridgeActive = () => Boolean(stateRef.current.bridgeActive && isBridgeWanted());
 			const syncPause = () => {
 				const st = stateRef.current;
 				const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
 				if (st.renderer && typeof st.renderer.setPaused === "function") {
 					try {
-						st.renderer.setPaused("custom-bg", isCustomActive());
+						st.renderer.setPaused("custom-bg", isCustomActive() || isBridgeActive());
 						st.renderer.setPaused("hidden", hidden);
 					} catch (error) {
 						/* optional */
@@ -170,13 +182,14 @@
 				if (typeof document === "undefined") return;
 				const root = document.querySelector(".lg-island-root");
 				if (!root) return;
-				const on = Boolean(st.liquidOn || (isCustomActive() && st.bgReady));
+				const on = Boolean(st.liquidOn || (isCustomActive() && st.bgReady) || (isBridgeActive() && st.bridgeReady));
 				if (root.classList) root.classList.toggle("lg-island-liquid-on", on);
 			};
 			// 自定义壁纸: 把图片/视频按等比缩放 + 裁切中心铺进 host, 并叠一层可按压暗
 			const layoutCustom = () => {
 				const st = stateRef.current;
 				const host = hostRef.current;
+				if (isBridgeActive()) return;
 				const video = isCustomVideo() ? st.video : null;
 				const media = video || st.img;
 				if (!host || !media) return;
@@ -221,10 +234,18 @@
 				const root = typeof document !== "undefined" ? document.querySelector(".lg-island-root") : null;
 				if (!root) return;
 				const view = viewRef.current;
-				const custom = isCustomActive() ? " lg-island-liquid-host--custom" : "";
+				const st = stateRef.current;
+				const bridgeOn = isBridgeActive();
+				const customOn = isCustomActive() || bridgeOn;
+				const custom = customOn ? " lg-island-liquid-host--custom" : "";
 				const mediaClass = isCustomActive() && isCustomVideo() ? " lg-island-liquid-host--media-video" : "";
+				const bridgeClass = bridgeOn
+					? st.bridgeKind === "web"
+						? " lg-island-liquid-host--bridge-web"
+						: " lg-island-liquid-host--bridge-canvas"
+					: "";
 				const setPart = (part) => {
-					host.className = "lg-island-liquid-host lg-island-liquid-host--" + part + custom + mediaClass;
+					host.className = "lg-island-liquid-host lg-island-liquid-host--" + part + custom + mediaClass + bridgeClass;
 				};
 				const attach = (parent, part) => {
 					setPart(part);
@@ -283,11 +304,18 @@
 				bgVideo.preload = "auto";
 				bgVideo.style.opacity = "0";
 				host.appendChild(bgVideo);
+				// 隐藏桥接: 镜像完整 DSH-Theme-Engine / DSH-Wallpaper-Engine 的实时画面.
+				const bridgeCanvas = document.createElement("canvas");
+				bridgeCanvas.className = "lg-island-custom-bridge-canvas";
+				bridgeCanvas.setAttribute("aria-hidden", "true");
+				bridgeCanvas.style.opacity = "0";
+				host.appendChild(bridgeCanvas);
 				const bgDim = document.createElement("span");
 				bgDim.className = "lg-island-custom-dim";
 				host.appendChild(bgDim);
 				st.img = bgImg;
 				st.video = bgVideo;
+				st.bridgeCanvas = bridgeCanvas;
 				st.dim = bgDim;
 				const source = document.createElement("canvas");
 				source.width = 512;
@@ -395,6 +423,10 @@
 						}
 					}
 					st.video = null;
+					st.bridgeCanvas = null;
+					st.bridgeKind = "";
+					st.bridgeActive = false;
+					st.bridgeReady = false;
 					st.dim = null;
 					const root = document.querySelector(".lg-island-root");
 					if (root && root.classList) root.classList.remove("lg-island-liquid-on");
@@ -510,6 +542,301 @@
 					img.removeEventListener("error", onError);
 				};
 			}, [customBgActive, customBgRev, customBgKind]);
+
+			// 隐藏桥接: 未上传自定义壁纸文件时, 自动镜像完整 DSH-Theme-Engine /
+			// DSH-Wallpaper-Engine 的实时壁纸 (Scene / Web / Video / 内置液态玻璃),
+			// 不在任何设置里暴露.
+			const bridgeWanted = Boolean(material && material.mode === "custom" && !(material.background && material.background.present));
+			const bridgeConfigKey = JSON.stringify({
+				theme,
+				weId: (settings && settings.weId) || "",
+				webPath: (settings && settings.webPath) || "",
+				wpProps: (settings && settings.wpProps) || {}
+			});
+			useEffect(() => {
+				const st = stateRef.current;
+				const host = hostRef.current;
+				if (!host) return undefined;
+				let stopped = false;
+				let raf = 0;
+				let pollTimer = 0;
+				let lastDraw = 0;
+				let webFrame = null;
+				let webSrc = "";
+				let currentMedia = null;
+
+				const refreshClasses = () => {
+					if (!host.classList) return;
+					const active = Boolean(st.bridgeActive && isBridgeWanted());
+					host.classList.toggle("lg-island-liquid-host--bridge-canvas", active && st.bridgeKind === "canvas");
+					host.classList.toggle("lg-island-liquid-host--bridge-web", active && st.bridgeKind === "web");
+					host.classList.toggle("lg-island-liquid-host--custom", active || isCustomActive());
+				};
+				const setDim = (full, alpha) => {
+					const dim = st.dim;
+					if (!dim) return;
+					if (!full) return;
+					dim.style.left = "0px";
+					dim.style.top = "0px";
+					dim.style.width = "100%";
+					dim.style.height = "100%";
+					dim.style.background =
+						(viewRef.current.theme === "light" ? "rgba(248,250,255," : "rgba(8,11,18,") + Number(alpha).toFixed(3) + ")";
+				};
+				const stopRaf = () => {
+					if (raf && typeof cancelAnimationFrame === "function") {
+						try {
+							cancelAnimationFrame(raf);
+						} catch (error) {
+							/* ignore */
+						}
+					}
+					raf = 0;
+				};
+				const teardown = () => {
+					stopRaf();
+					if (webFrame && webFrame.parentNode) webFrame.parentNode.removeChild(webFrame);
+					webFrame = null;
+					webSrc = "";
+					currentMedia = null;
+					if (st.bridgeCanvas) {
+						st.bridgeCanvas.style.opacity = "0";
+						try {
+							const ctx = st.bridgeCanvas.getContext("2d");
+							if (ctx) ctx.clearRect(0, 0, st.bridgeCanvas.width, st.bridgeCanvas.height);
+						} catch (error) {
+							/* ignore */
+						}
+					}
+					st.bridgeActive = false;
+					st.bridgeReady = false;
+					st.bridgeKind = "";
+					if (host.classList) {
+						host.classList.remove("lg-island-liquid-host--bridge-canvas", "lg-island-liquid-host--bridge-web");
+						host.classList.toggle("lg-island-liquid-host--custom", isCustomActive());
+					}
+					syncPause();
+					syncLiquidOn();
+				};
+				const postWebProps = () => {
+					if (!webFrame || !webFrame.contentWindow) return;
+					const s = viewRef.current.settings || {};
+					const key = String(s.weId || s.webPath || "");
+					const props = (s.wpProps && typeof s.wpProps === "object" && s.wpProps[key]) || {};
+					try {
+						webFrame.contentWindow.postMessage({ __lg: "props", props }, "*");
+					} catch (error) {
+						/* cross-origin sandbox */
+					}
+				};
+				const activateWeb = (frameEl) => {
+					const src = frameEl && frameEl.getAttribute ? frameEl.getAttribute("src") || "" : "";
+					if (!src || src === "about:blank") return false;
+					if (webFrame && webSrc !== src) {
+						if (webFrame.parentNode) webFrame.parentNode.removeChild(webFrame);
+						webFrame = null;
+						webSrc = "";
+					}
+					if (!webFrame) {
+						const iframe = document.createElement("iframe");
+						iframe.className = "lg-island-custom-bridge-frame";
+						iframe.setAttribute("sandbox", "allow-scripts allow-pointer-lock");
+						iframe.setAttribute("referrerpolicy", "no-referrer");
+						iframe.setAttribute("tabindex", "-1");
+						iframe.setAttribute("aria-hidden", "true");
+						iframe.addEventListener("load", () => {
+							if (stopped) return;
+							postWebProps();
+							setTimeout(postWebProps, 250);
+							setTimeout(postWebProps, 1200);
+						});
+						host.insertBefore(iframe, st.dim || null);
+						webFrame = iframe;
+						webSrc = src;
+						iframe.src = src;
+					}
+					st.bridgeKind = "web";
+					st.bridgeActive = true;
+					st.bridgeReady = true;
+					if (st.bridgeCanvas) st.bridgeCanvas.style.opacity = "0";
+					refreshClasses();
+					setDim(true, 0.22);
+					syncPause();
+					syncLiquidOn();
+					return true;
+				};
+				const mediaSize = (media) => {
+					if (!media) return { w: 0, h: 0 };
+					const tag = media.tagName ? media.tagName.toUpperCase() : "";
+					if (tag === "VIDEO") return { w: Number(media.videoWidth) || 0, h: Number(media.videoHeight) || 0 };
+					if (tag === "IMG") return { w: Number(media.naturalWidth) || 0, h: Number(media.naturalHeight) || 0 };
+					return { w: Number(media.width) || 0, h: Number(media.height) || 0 };
+				};
+				const drawOnce = () => {
+					const media = currentMedia;
+					const hostEl = hostRef.current;
+					const canvas = st.bridgeCanvas;
+					if (!media || !hostEl || !canvas) return;
+					const dpr = Math.min(2, (typeof window !== "undefined" && window.devicePixelRatio) || 1);
+					const w = Math.max(1, Math.round((hostEl.clientWidth || 0) * dpr));
+					const h = Math.max(1, Math.round((hostEl.clientHeight || 0) * dpr));
+					const size = mediaSize(media);
+					if (!size.w || !size.h || !hostEl.clientWidth || !hostEl.clientHeight) return;
+					if (canvas.width !== w || canvas.height !== h) {
+						canvas.width = w;
+						canvas.height = h;
+					}
+					const ctx = canvas.getContext("2d");
+					if (!ctx) return;
+					const rect = islandWallpaperRects(size.w, size.h, w, h, "cover", 0.5, 0.5, 1);
+					try {
+						ctx.clearRect(0, 0, w, h);
+						ctx.drawImage(media, rect.sx, rect.sy, rect.sw, rect.sh, rect.x, rect.y, rect.w, rect.h);
+						if (canvas.style.opacity !== "1") canvas.style.opacity = "1";
+						if (!st.bridgeActive || st.bridgeKind !== "canvas") {
+							st.bridgeKind = "canvas";
+							st.bridgeActive = true;
+							st.bridgeReady = true;
+							refreshClasses();
+							syncPause();
+						} else if (!st.bridgeReady) {
+							st.bridgeReady = true;
+						}
+						setDim(true, 0.32);
+						syncLiquidOn();
+					} catch (error) {
+						/* tainted / lost source: leave the fallback glass visible */
+					}
+				};
+				const tick = (ts) => {
+					if (stopped) return;
+					if (!lastDraw || ts - lastDraw >= 28) {
+						lastDraw = ts;
+						drawOnce();
+					}
+					raf = requestAnimationFrame(tick);
+				};
+				const activateMedia = (media) => {
+					const size = mediaSize(media);
+					if (!size.w || !size.h) return false;
+					currentMedia = media;
+					st.bridgeKind = "canvas";
+					st.bridgeActive = true;
+					st.bridgeReady = true;
+					if (st.bridgeCanvas) st.bridgeCanvas.style.opacity = "1";
+					refreshClasses();
+					if (typeof requestAnimationFrame === "function") {
+						if (!raf) {
+							lastDraw = 0;
+							raf = requestAnimationFrame(tick);
+						}
+					} else {
+						drawOnce();
+					}
+					syncPause();
+					syncLiquidOn();
+					return true;
+				};
+				const visibleStyle = (el) => {
+					try {
+						const cs = getComputedStyle(el);
+						return !(cs.display === "none" || cs.visibility === "hidden");
+					} catch (error) {
+						return true;
+					}
+				};
+				const findSource = () => {
+					if (typeof document === "undefined") return null;
+					const html = document.documentElement;
+					// 1) DSH-Theme-Engine 的 Web 壁纸 iframe
+					if (html && html.dataset && html.dataset.lgWeb === "on") {
+						const frame = document.querySelector("iframe.lg-web-frame");
+						if (frame && !frame.closest(".lg-island-root")) return { kind: "web", frame };
+					}
+					// 2) DSH-Wallpaper-Engine (elysia) 的壁纸层
+					const layers = document.querySelectorAll(".we-layer");
+					for (let i = layers.length - 1; i >= 0; i -= 1) {
+						const layer = layers[i];
+						if (!layer || layer.closest(".lg-island-root") || !visibleStyle(layer)) continue;
+						const iframe = layer.querySelector("iframe");
+						if (iframe) {
+							const src = iframe.getAttribute("src");
+							if (src && src !== "about:blank") return { kind: "web", frame: iframe };
+						}
+						const media = layer.querySelector("video, canvas, img");
+						if (media) return { kind: "media", media };
+					}
+					if (document.body && document.body.hasAttribute && document.body.hasAttribute("data-we-wallpaper")) {
+						const candidates = document.querySelectorAll(
+							"body > iframe, body > canvas, body > video, [data-we-layer] canvas, [data-we-layer] video, [data-we-layer] img, [data-we-layer] iframe"
+						);
+						for (let i = candidates.length - 1; i >= 0; i -= 1) {
+							const el = candidates[i];
+							if (!el || el.closest(".lg-island-root")) continue;
+							if (el.classList && el.classList.contains("lg-web-frame")) continue;
+							if (!visibleStyle(el)) continue;
+							if (el.tagName === "IFRAME") {
+								const src = el.getAttribute("src");
+								if (src && src !== "about:blank") return { kind: "web", frame: el };
+							} else {
+								return { kind: "media", media: el };
+							}
+						}
+					}
+					// 3) DSH-Theme-Engine 的实时 canvas (内置液态玻璃 / Wallpaper Engine Scene / Video)
+					const canvases = document.querySelectorAll("canvas[data-liquid-glass]");
+					for (let i = 0; i < canvases.length; i += 1) {
+						const canvas = canvases[i];
+						if (canvas.closest(".lg-island-root")) continue;
+						if (!canvas.width || !canvas.height) continue;
+						try {
+							const cs = getComputedStyle(canvas);
+							if (cs.display === "none" || Number(cs.opacity) < 0.05) continue;
+						} catch (error) {
+							/* ignore */
+						}
+						return { kind: "media", media: canvas };
+					}
+					return null;
+				};
+				const apply = () => {
+					if (stopped) return;
+					const found = findSource();
+					if (!found) {
+						if (st.bridgeActive || currentMedia || webFrame) teardown();
+						return;
+					}
+					if (found.kind === "web") {
+						if (currentMedia) {
+							currentMedia = null;
+							stopRaf();
+						}
+						if (!activateWeb(found.frame)) {
+							if (st.bridgeActive) teardown();
+						}
+						return;
+					}
+					if (webFrame) {
+						if (webFrame.parentNode) webFrame.parentNode.removeChild(webFrame);
+						webFrame = null;
+						webSrc = "";
+					}
+					const changed = currentMedia !== found.media;
+					currentMedia = found.media;
+					if (changed || !st.bridgeActive) activateMedia(found.media);
+				};
+				if (bridgeWanted) {
+					apply();
+					pollTimer = setInterval(apply, 700);
+				} else {
+					teardown();
+				}
+				return () => {
+					stopped = true;
+					if (pollTimer) clearInterval(pollTimer);
+					teardown();
+				};
+			}, [bridgeWanted, bridgeConfigKey]);
 
 			useEffect(() => {
 				placeHost();

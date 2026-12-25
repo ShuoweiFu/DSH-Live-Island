@@ -111,6 +111,7 @@
 			islandDeckScroll: "Scrollen zum Wechseln",
 			islandPeak: "Spitzenzeit",
 			islandOffPeak: "Nebenzeit",
+			islandPeakHint: "Beijing-Zeit: Werktags 00:30–08:30 und Wochenenden sind Off-Peak, sonst Peak; die Zahl zählt bis zum nächsten Wechsel.",
 			islandApiBalance: "API-Guthaben",
 			islandApiBalanceHint: "Keine Guthabenquelle konfiguriert; zeigt —",
 			islandDiffTitle: "Änderungsdetails",

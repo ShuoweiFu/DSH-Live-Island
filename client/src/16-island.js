@@ -3984,6 +3984,54 @@
 			}
 		}
 
+		/** 峰谷时 + 距下次切换的分钟数（按北京时间；周末全天谷时）。 */
+		function islandPeakSchedule(date) {
+			const at = date && typeof date.getTime === "function" ? date : new Date();
+			try {
+				const parts = new Intl.DateTimeFormat("en-GB", {
+					timeZone: "Asia/Shanghai",
+					weekday: "short",
+					hour: "2-digit",
+					minute: "2-digit",
+					second: "2-digit",
+					hourCycle: "h23"
+				}).formatToParts(at);
+				const pick = (type) => parts.find((part) => part.type === type)?.value || "";
+				const weekday = pick("weekday");
+				const index = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 }[weekday];
+				if (index === undefined) return { peak: islandPeakNow(at), nextMinutes: 0 };
+				const total = Number(pick("hour")) * 60 + Number(pick("minute")) + Number(pick("second")) / 60;
+				const weekend = index >= 5;
+				const offPeak = weekend || (total >= 30 && total < 510);
+				let until = 0;
+				if (weekend) {
+					// 周末全天谷时 -> 周一 00:30 转峰时
+					until = (index === 5 ? 2 : 1) * 1440 + 30 - total;
+				} else if (total < 30) {
+					until = 30 - total;
+				} else if (total < 510) {
+					until = 510 - total;
+				} else if (index === 4) {
+					// 周五 -> 周六 00:00 起周末全天谷时
+					until = 1440 - total;
+				} else {
+					until = 1440 + 30 - total;
+				}
+				return { peak: !offPeak, nextMinutes: Math.max(1, Math.ceil(until)) };
+			} catch (error) {
+				return { peak: islandPeakNow(at), nextMinutes: 0 };
+			}
+		}
+
+		function islandPeakWaitText(minutes) {
+			const total = Math.max(0, Math.round(Number(minutes) || 0));
+			if (!total) return "";
+			if (total < 60) return total + "m";
+			const hours = Math.floor(total / 60);
+			const rest = total % 60;
+			return hours + "h" + (rest ? String(rest).padStart(2, "0") + "m" : "");
+		}
+
 		function islandWeatherGlyph(code, isDay) {
 			const value = Number(code);
 			if (!Number.isFinite(value)) return "·";
@@ -4472,7 +4520,9 @@
 						? Number(balanceRaw.amount)
 						: null;
 			const currency = (balanceRaw && typeof balanceRaw === "object" && balanceRaw.currency) || (hostState && hostState.currency) || "CNY";
-			const peak = islandPeakNow(now);
+			const peakSchedule = islandPeakSchedule(now);
+			const peak = peakSchedule.peak;
+			const peakWait = islandPeakWaitText(peakSchedule.nextMinutes);
 			const todayKey = islandDateKey(now);
 			const selected = selectedDay || todayKey;
 			const calendarKey = islandDateKey(calendarMonth) + "|" + lang;
@@ -4603,14 +4653,19 @@
 					h(
 						"div",
 						{ className: "li2-console-clock" },
-						h("b", null, time),
 						h(
 							"button",
 							{ type: "button", className: "li2-console-date", title: t("islandCalendar"), "aria-expanded": calendarOpen ? "true" : "false", onClick: toggleCalendar },
 							h("span", { className: "li2-cal-icon", "aria-hidden": "true" }),
-								h("span", null, date),
+							h("span", null, date),
 							h("span", { className: "li2-console-week" }, weekday),
 							lunar ? h("em", null, "农历 " + lunar) : null
+						),
+						h(
+							"div",
+							{ className: "li2-console-time", role: "timer", "aria-label": time },
+							h("b", { className: "li2-console-time-main" }, time.slice(0, 5)),
+							time.length >= 8 ? h("span", { className: "li2-console-time-sec" }, time.slice(6, 8)) : null
 						)
 					),
 					h(
@@ -4619,7 +4674,12 @@
 						h(
 							"div",
 							{ className: "li2-console-chips" },
-							h("span", { className: "li2-chip li2-chip--peak", "data-peak": peak ? "true" : "false" }, peak ? t("islandPeak") : t("islandOffPeak")),
+							h(
+								"span",
+								{ className: "li2-chip li2-chip--peak", "data-peak": peak ? "true" : "false", title: t("islandPeakHint") },
+								peak ? t("islandPeak") : t("islandOffPeak"),
+								peakWait ? h("em", { className: "li2-chip-wait" }, " · " + peakWait) : null
+							),
 							h("span", { className: "li2-chip li2-chip--balance", title: t("islandApiBalanceHint") }, t("islandApiBalance") + " " + (balance !== null ? islandMoney(balance, currency, lang) : "—"))
 						),
 						h(

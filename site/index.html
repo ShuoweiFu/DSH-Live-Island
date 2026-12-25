@@ -118,7 +118,7 @@
   html[data-theme="dark"] .stage { border-color: #1f2937; }
   .stage-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .stage-label, .stage-note { color: rgba(255, 255, 255, 0.55); }
-  .mock-wrap { margin: 14px auto 0; width: min(100%, 480px); min-width: 0; }
+  .mock-wrap { position: relative; margin: 14px auto 0; width: min(100%, 480px); min-width: 0; min-height: 400px; }
   .mock-pill {
     display: flex; align-items: center; gap: 10px; width: max-content; max-width: 100%; margin: 0 auto;
     padding: 6px 15px 6px 8px; border-radius: 999px; color: #f6f8fc;
@@ -129,7 +129,19 @@
     box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
     backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
     user-select: none; font-size: 12px;
+    transition: box-shadow 0.22s ease, transform 0.22s ease;
   }
+  .mock-wrap:has(.mock-pill:focus-visible) .mock-pill,
+  .mock-wrap:hover .mock-pill {
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  }
+  .mock-hint {
+    position: absolute; left: 0; right: 0; top: 92px; text-align: center;
+    color: rgba(255, 255, 255, 0.4); font-size: 11px; letter-spacing: 0.08em;
+    pointer-events: none; transition: opacity 0.2s ease;
+  }
+  .mock-wrap:hover .mock-hint,
+  .mock-wrap:focus-within .mock-hint { opacity: 0; }
   .mock-orb { width: 26px; height: 26px; border-radius: 50%; flex: 0 0 auto;
     background: radial-gradient(circle at 50% 42%, #e6f6ff, #0a84ff 58%, rgba(10, 132, 255, 0.15) 100%);
     box-shadow: 0 0 14px rgba(10, 132, 255, 0.55); }
@@ -145,7 +157,8 @@
   .mock-wave i:nth-child(4) { animation-delay: -0.15s; animation-duration: 0.65s; }
   @keyframes eq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
   .mock-panel {
-    margin-top: 10px; border-radius: 16px 16px 22px 22px; padding: 14px 14px 12px; color: #f6f8fc;
+    position: absolute; left: 0; right: 0; top: 50px; margin-top: 0;
+    border-radius: 16px 16px 22px 22px; padding: 14px 14px 12px; color: #f6f8fc;
     background:
       radial-gradient(90% 80% at 12% 0%, rgba(77, 107, 254, 0.28), transparent 58%),
       radial-gradient(85% 85% at 96% 100%, rgba(0, 184, 217, 0.22), transparent 60%),
@@ -154,6 +167,17 @@
     box-shadow: 0 22px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.16);
     backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
     font-size: 11px;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translateY(-8px) scale(0.985); transform-origin: top center;
+    transition:
+      opacity 0.2s ease,
+      transform 0.42s cubic-bezier(0.18, 1.28, 0.32, 1),
+      visibility 0s linear 0.42s;
+  }
+  .mock-wrap:hover .mock-panel,
+  .mock-wrap:focus-within .mock-panel {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+    transition-delay: 0s;
   }
   .mock-clock { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .mock-clock b { font-size: 26px; font-weight: 600; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
@@ -215,14 +239,21 @@
     .grid, .steps { grid-template-columns: 1fr; }
     .mock-core { grid-template-columns: repeat(3, 1fr); }
     .stage-head { flex-wrap: wrap; }
+    .mock-wrap { min-height: 430px; }
+    .mock-panel { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: none; }
+    .mock-hint { display: none; }
     .mock-pill { width: 100%; max-width: 100%; gap: 8px; padding-right: 10px; }
     .mock-copy { flex: 1 1 auto; overflow: hidden; }
     .mock-copy b { font-size: 12px; }
     .mock-chip { margin-left: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
   }
+  @media (hover: none) {
+    .mock-panel { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: none; }
+    .mock-hint { display: none; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .mock-wave i { animation: none; transform: scaleY(0.6); }
-    .card { transition: none; }
+    .card, .mock-pill, .mock-panel, .mock-hint { transition: none; }
   }
 </style>
 </head>
@@ -272,12 +303,13 @@
           <span class="stage-note mono">不连接本地 DSH</span>
         </div>
         <div class="mock-wrap">
-          <div class="mock-pill">
+          <div class="mock-pill" tabindex="0" role="button" aria-label="悬停展开灵动岛预览">
             <span class="mock-orb" aria-hidden="true"></span>
             <span class="mock-copy"><small>工具运行中</small><b>多平台代码翻译插件开发</b></span>
             <span class="mock-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
             <span class="mock-chip">i7-12700H 17% 56°C</span>
           </div>
+          <div class="mock-hint">悬停胶囊展开 · HOVER TO EXPAND</div>
           <div class="mock-panel">
             <div class="mock-clock"><b>21:44</b><span>December 19 · 谷时 · 杭州 12°C</span></div>
             <div class="mock-card">

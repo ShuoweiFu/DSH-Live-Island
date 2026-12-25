@@ -11430,6 +11430,122 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 	color: #fff;
 }
 
+/* ---------------------------------------------------------------------------
+   锁屏风时钟: 日期在时间上方, 大号细体 -> 纵向拉伸的渐变玻璃数字 (抄参考图)
+--------------------------------------------------------------------------- */
+.lg-island-panel-v2 .li2-console-clock {
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+}
+
+.lg-island-panel-v2 .li2-console-clock > .li2-console-date {
+	order: 0;
+	padding: 0 5px;
+	margin-left: -5px;
+}
+
+.lg-island-panel-v2 .li2-console-clock .li2-console-time {
+	order: 1;
+	display: flex;
+	align-items: flex-end;
+	gap: 6px;
+	min-width: 0;
+}
+
+.lg-island-panel-v2 .li2-console-clock .li2-console-time-main {
+	display: block;
+	flex: 0 0 auto;
+	font-family: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", var(--dsw-font-sans, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif);
+	font-size: 58px;
+	font-weight: 200;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.035em;
+	line-height: 0.86;
+	padding-right: 3px;
+	background: linear-gradient(165deg, #ffffff 2%, #f1f6ff 30%, #c2dcff 62%, #ead6ff 100%);
+	-webkit-background-clip: text;
+	background-clip: text;
+	-webkit-text-fill-color: transparent;
+	color: transparent;
+	filter: drop-shadow(0 3px 14px rgba(108, 158, 255, 0.32));
+	transform: scaleY(1.1);
+	transform-origin: left bottom;
+}
+
+.lg-island-panel-v2 .li2-console-clock .li2-console-time-sec {
+	flex: 0 0 auto;
+	margin-bottom: 2px;
+	font-family: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", var(--dsw-font-sans, sans-serif);
+	font-size: 17px;
+	font-weight: 300;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0;
+	line-height: 1;
+	color: var(--island-ink-2);
+	opacity: 0.72;
+	transform: translateY(-3px);
+}
+
+.lg-island-root[data-material][data-theme="light"] .lg-island-panel-v2 .li2-console-clock .li2-console-time-main,
+.lg-island-root[data-theme="light"] .lg-island-panel-v2 .li2-console-clock .li2-console-time-main {
+	background: linear-gradient(165deg, #172136 0%, #2d4a7e 36%, #4c72bd 64%, #7050aa 100%);
+	-webkit-background-clip: text;
+	background-clip: text;
+	-webkit-text-fill-color: transparent;
+	color: transparent;
+	filter: drop-shadow(0 2px 10px rgba(74, 104, 170, 0.22));
+}
+
+.lg-island-panel-v2 .li2-chip-wait {
+	font-style: normal;
+	opacity: 0.72;
+}
+
+@media (max-width: 430px) {
+	.lg-island-panel-v2 .li2-console-clock .li2-console-time-main {
+		font-size: 44px;
+	}
+
+	.lg-island-panel-v2 .li2-console-clock .li2-console-time-sec {
+		font-size: 14px;
+	}
+}
+
+/* ---------------------------------------------------------------------------
+   隐藏桥接: 自定义壁纸未上传文件且完整 DSH-Theme-Engine 在场时, 镜像其
+   DSH-Wallpaper-Engine / 液态玻璃的实时画面 (Scene / Web / Video).
+--------------------------------------------------------------------------- */
+.lg-island-liquid-host > .lg-island-custom-bridge-canvas,
+.lg-island-liquid-host > .lg-island-custom-bridge-frame {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	display: none;
+	max-width: none;
+	border: 0;
+	border-radius: inherit;
+	pointer-events: none;
+	background: transparent;
+}
+
+.lg-island-liquid-host--bridge-canvas > .lg-island-custom-bridge-canvas {
+	display: block;
+}
+
+.lg-island-liquid-host--bridge-web > .lg-island-custom-bridge-frame {
+	display: block;
+}
+
+.lg-island-liquid-host--bridge-canvas > .lg-island-custom-image,
+.lg-island-liquid-host--bridge-canvas > .lg-island-custom-video,
+.lg-island-liquid-host--bridge-web > .lg-island-custom-image,
+.lg-island-liquid-host--bridge-web > .lg-island-custom-video {
+	display: none !important;
+}
+
 `;
 
 		/**

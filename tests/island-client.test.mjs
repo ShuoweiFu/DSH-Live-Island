@@ -9,7 +9,7 @@ const source = readFileSync(SOURCE_PATH, 'utf8');
 const context = vm.createContext({ console });
 vm.runInContext(
   source +
-    '\n;globalThis.__island = { islandRows, islandPriorityOf, islandCollapseRank, islandCounts, islandFocusConfig, islandMaterialConfig, islandWallpaperRects, islandWallpaperExpandedSize, islandLayoutConfig, islandThemeConfig, islandCpuModelName, islandGpuModelName, islandNetName, islandPerfGb, islandPerfMb, islandPerfByteRate, islandPerfBitRate, islandPerfView, islandClaudeBandFit, islandDayKey, islandDailyFortune, islandMineBoard, islandMineOpen, islandMemoryDeck, islandAudioView, islandAudioClock, islandPeakNow, islandShort, islandFormatTokens, islandApprovalDetailFromArguments, islandApprovalDetailFromChatCall, islandApprovalCommandFromChatCall, islandFindChatToolCall, islandFindChatToolCallInSnapshot, islandApprovalDetailKind, islandApprovalDetailStore, islandCollapsedDecisionPreview, islandToolInnerKind, islandStepDiff, islandDiffLines, islandDecodeLiteral }; ',
+    '\n;globalThis.__island = { islandRows, islandPriorityOf, islandCollapseRank, islandCounts, islandFocusConfig, islandMaterialConfig, islandWallpaperRects, islandWallpaperExpandedSize, islandLayoutConfig, islandThemeConfig, islandCpuModelName, islandGpuModelName, islandNetName, islandPerfGb, islandPerfMb, islandPerfByteRate, islandPerfBitRate, islandPerfView, islandClaudeBandFit, islandDayKey, islandDailyFortune, islandMineBoard, islandMineOpen, islandMemoryDeck, islandAudioView, islandAudioClock, islandPeakNow, islandPeakSchedule, islandPeakWaitText, islandShort, islandFormatTokens, islandApprovalDetailFromArguments, islandApprovalDetailFromChatCall, islandApprovalCommandFromChatCall, islandFindChatToolCall, islandFindChatToolCallInSnapshot, islandApprovalDetailKind, islandApprovalDetailStore, islandCollapsedDecisionPreview, islandToolInnerKind, islandStepDiff, islandDiffLines, islandDecodeLiteral }; ',
   context,
   { filename: SOURCE_PATH }
 );
@@ -136,6 +136,25 @@ test('client island peak follows DeepSeek Beijing windows with weekend off-peak'
   assert.equal(island.islandPeakNow(at(14, 3, 0)), false); // Monday 03:00 → window off-peak
   assert.equal(island.islandPeakNow(at(14, 8, 29)), false);
   assert.equal(island.islandPeakNow(at(14, 8, 30)), true);
+});
+
+test('client island peak schedule reports the wait until the next switch', () => {
+  const at = (day, hour, minute) => new Date(Date.UTC(2026, 11, day, hour - 8, minute));
+  const early = island.islandPeakSchedule(at(14, 0, 10)); // Monday 00:10 → peak until 00:30
+  assert.equal(early.peak, true);
+  assert.equal(early.nextMinutes, 20);
+  const night = island.islandPeakSchedule(at(14, 1, 0)); // Monday 01:00 → off-peak until 08:30
+  assert.equal(night.peak, false);
+  assert.equal(night.nextMinutes, 450);
+  const friday = island.islandPeakSchedule(at(18, 23, 30)); // Friday night → weekend off-peak at 00:00
+  assert.equal(friday.peak, true);
+  assert.equal(friday.nextMinutes, 30);
+  const weekend = island.islandPeakSchedule(at(19, 12, 0)); // Saturday noon → Monday 00:30 peak
+  assert.equal(weekend.peak, false);
+  assert.equal(weekend.nextMinutes, 2190);
+  assert.equal(island.islandPeakWaitText(20), '20m');
+  assert.equal(island.islandPeakWaitText(60), '1h');
+  assert.equal(island.islandPeakWaitText(450), '7h30m');
 });
 
 test('client island layout anchors, scales and clamps motion per concept', () => {
