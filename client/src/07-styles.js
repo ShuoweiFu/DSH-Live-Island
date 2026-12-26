@@ -11554,6 +11554,20 @@ html[data-lg-claude-style="on"] .lg-island-root[data-claude-fit="true"][data-pos
 	display: none !important;
 }
 
+/* 滚动会话卡片(3D 轮盘): 卡片底色过透时, 后面一张轮盘面会从透明处透出文字/圆点,
+   看起来像重影。给卡片加一层接近不透明的同主题底, 保留上层高光渐变. */
+.lg-island-panel-v2 .li2-deck-card {
+	background-color: rgba(17, 21, 31, 0.94);
+}
+
+.lg-island-root[data-theme="light"] .lg-island-panel-v2 .li2-deck-card {
+	background-color: rgba(246, 248, 255, 0.95);
+}
+
+.lg-island-panel-v2 .li2-deck {
+	padding-bottom: 0;
+}
+
 `;
 
 		/**
